@@ -44,6 +44,8 @@ export class RoomsService {
         id: true,
         number: true,
         roomType: true,
+        monthlyRoomPrice: true,
+        monthlyBedPrice: true,
         floor: {
           select: {
             id: true,
@@ -55,9 +57,10 @@ export class RoomsService {
           where: { isActive: true },
           select: {
             id: true,
+            label: true,
             allocations: {
               where: { status: 'ACTIVE', endedAt: null },
-              select: { id: true },
+              select: { id: true, student: { select: { firstName: true, lastName: true } } },
               take: 1,
             },
           },
@@ -72,6 +75,14 @@ export class RoomsService {
       const freeBeds = capacity - occupiedBeds;
       return {
         ...room,
+        monthlyRoomPrice: room.monthlyRoomPrice?.toString() ?? null,
+        monthlyBedPrice: capacity > 1 ? room.monthlyBedPrice?.toString() ?? null : null,
+        beds: beds.map((bed) => ({
+          id: bed.id,
+          label: bed.label,
+          allocationId: bed.allocations[0]?.id ?? null,
+          occupantName: bed.allocations[0] ? `${bed.allocations[0].student.firstName} ${bed.allocations[0].student.lastName}` : null,
+        })),
         capacity,
         occupiedBeds,
         freeBeds,

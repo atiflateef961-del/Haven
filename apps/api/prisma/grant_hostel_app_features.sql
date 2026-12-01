@@ -4,50 +4,50 @@
 -- DELETE is limited to the two join/document cleanup paths that call deleteMany.
 BEGIN;
 
-GRANT USAGE ON SCHEMA public TO hostel_app;
+GRANT USAGE ON SCHEMA hostel TO hostel_app;
 
 -- Hostel and room inventory, including available/occupied bed calculations.
-GRANT INSERT, UPDATE ON TABLE public."Hostel" TO hostel_app;
-GRANT SELECT, INSERT, UPDATE ON TABLE public."Building" TO hostel_app;
-GRANT SELECT, INSERT, UPDATE ON TABLE public."Floor" TO hostel_app;
-GRANT SELECT, INSERT, UPDATE ON TABLE public."Room" TO hostel_app;
-GRANT SELECT, INSERT, UPDATE ON TABLE public."Bed" TO hostel_app;
-GRANT SELECT, INSERT, UPDATE ON TABLE public."BedAllocation" TO hostel_app;
+GRANT INSERT, UPDATE ON TABLE hostel."Hostel" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."Building" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."Floor" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."Room" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."Bed" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."BedAllocation" TO hostel_app;
 
 -- Resident records, profile, guardians, documents, attendance, and room history.
-GRANT SELECT, INSERT, UPDATE ON TABLE public."Student" TO hostel_app;
-GRANT SELECT, INSERT, DELETE ON TABLE public."StudentDocument" TO hostel_app;
-GRANT SELECT, INSERT, UPDATE ON TABLE public."Guardian" TO hostel_app;
-GRANT SELECT, INSERT, UPDATE ON TABLE public."Attendance" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."Student" TO hostel_app;
+GRANT SELECT, INSERT, DELETE ON TABLE hostel."StudentDocument" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."Guardian" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."Attendance" TO hostel_app;
 
 -- Staff, visitor log, bookings, and check-in/out.
-GRANT SELECT, INSERT, UPDATE ON TABLE public."Staff" TO hostel_app;
-GRANT SELECT, INSERT, DELETE ON TABLE public."StaffHostel" TO hostel_app;
-GRANT SELECT, INSERT, UPDATE ON TABLE public."Booking" TO hostel_app;
-GRANT SELECT, INSERT ON TABLE public."CheckIn" TO hostel_app;
-GRANT SELECT, INSERT ON TABLE public."CheckOut" TO hostel_app;
-GRANT SELECT, INSERT ON TABLE public."Visitor" TO hostel_app;
-GRANT SELECT, INSERT ON TABLE public."VisitorRequest" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."Staff" TO hostel_app;
+GRANT SELECT, INSERT, DELETE ON TABLE hostel."StaffHostel" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."Booking" TO hostel_app;
+GRANT SELECT, INSERT ON TABLE hostel."CheckIn" TO hostel_app;
+GRANT SELECT, INSERT ON TABLE hostel."CheckOut" TO hostel_app;
+GRANT SELECT, INSERT ON TABLE hostel."Visitor" TO hostel_app;
+GRANT SELECT, INSERT ON TABLE hostel."VisitorRequest" TO hostel_app;
 
 -- Invoices, payments, complaints, maintenance, meals, and notifications.
-GRANT SELECT, INSERT, UPDATE ON TABLE public."Invoice" TO hostel_app;
-GRANT SELECT, INSERT ON TABLE public."InvoiceItem" TO hostel_app;
-GRANT SELECT, INSERT, UPDATE ON TABLE public."Payment" TO hostel_app;
-GRANT SELECT, INSERT ON TABLE public."PaymentTransaction" TO hostel_app;
-GRANT SELECT, INSERT, UPDATE ON TABLE public."Complaint" TO hostel_app;
-GRANT SELECT, INSERT, UPDATE ON TABLE public."MaintenanceRequest" TO hostel_app;
-GRANT SELECT, INSERT, UPDATE ON TABLE public."MessSchedule" TO hostel_app;
-GRANT SELECT, INSERT, UPDATE ON TABLE public."MealAttendance" TO hostel_app;
-GRANT SELECT, INSERT, UPDATE ON TABLE public."Notification" TO hostel_app;
-GRANT SELECT ON TABLE public."AuditLog" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."Invoice" TO hostel_app;
+GRANT SELECT, INSERT ON TABLE hostel."InvoiceItem" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."Payment" TO hostel_app;
+GRANT SELECT, INSERT ON TABLE hostel."PaymentTransaction" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."Complaint" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."MaintenanceRequest" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."MessSchedule" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."MealAttendance" TO hostel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE hostel."Notification" TO hostel_app;
+GRANT SELECT ON TABLE hostel."AuditLog" TO hostel_app;
 
 -- Abort and roll back if any privilege used by the feature tables is missing.
 DO $verify$
 DECLARE
   missing_privileges TEXT;
 BEGIN
-  IF NOT has_schema_privilege('hostel_app', 'public', 'USAGE') THEN
-    RAISE EXCEPTION 'Required hostel_app privilege is missing: public schema USAGE';
+  IF NOT has_schema_privilege('hostel_app', 'hostel', 'USAGE') THEN
+    RAISE EXCEPTION 'Required hostel_app privilege is missing: hostel schema USAGE';
   END IF;
 
   SELECT string_agg(required.table_name || ':' || required.privilege_type, ', ')
@@ -83,7 +83,7 @@ BEGIN
   ) AS required(table_name, privilege_type)
   WHERE NOT has_table_privilege(
     'hostel_app',
-    format('%I.%I', 'public', required.table_name),
+    format('%I.%I', 'hostel', required.table_name),
     required.privilege_type
   );
 
@@ -130,7 +130,7 @@ SELECT table_name, privilege_type
 FROM required
 WHERE NOT has_table_privilege(
   'hostel_app',
-  format('%I.%I', 'public', table_name),
+  format('%I.%I', 'hostel', table_name),
   privilege_type
 )
 ORDER BY table_name, privilege_type;
@@ -139,7 +139,7 @@ ORDER BY table_name, privilege_type;
 SELECT grantee, table_name, privilege_type
 FROM information_schema.role_table_grants
 WHERE grantee = 'hostel_app'
-  AND table_schema = 'public'
+  AND table_schema = 'hostel'
   AND table_name IN (
     'Hostel', 'Building', 'Floor', 'Room', 'Bed', 'BedAllocation', 'Student',
     'StudentDocument', 'Guardian', 'Attendance', 'Staff', 'StaffHostel', 'Booking',
@@ -148,3 +148,4 @@ WHERE grantee = 'hostel_app'
     'MealAttendance', 'Notification', 'AuditLog'
   )
 ORDER BY table_name, privilege_type;
+

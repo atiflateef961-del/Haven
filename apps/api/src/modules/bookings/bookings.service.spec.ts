@@ -5,22 +5,29 @@ import { BookingsService } from './bookings.service.js';
 describe('BookingsService', () => {
   const userRoleFindMany = vi.fn();
   const bookingFindMany = vi.fn();
+  const bookingCount = vi.fn();
+  const hostelFindMany = vi.fn();
   const bookingFindFirst = vi.fn();
   const bookingUpdateMany = vi.fn();
+  const bookingDelete = vi.fn();
   const bedFindFirst = vi.fn();
   const bedFindMany = vi.fn();
   const allocationFindFirst = vi.fn();
   const allocationCreate = vi.fn();
   const allocationUpdateMany = vi.fn();
+  const allocationDeleteMany = vi.fn();
   const checkInCreate = vi.fn();
+  const checkInDeleteMany = vi.fn();
   const checkOutCreate = vi.fn();
+  const checkOutDeleteMany = vi.fn();
   const transaction = vi.fn();
   const service = new BookingsService({
     userRole: { findMany: userRoleFindMany },
-    booking: { findMany: bookingFindMany, findFirst: bookingFindFirst, updateMany: bookingUpdateMany },
-    bedAllocation: { create: allocationCreate, findFirst: allocationFindFirst, updateMany: allocationUpdateMany },
-    checkIn: { create: checkInCreate },
-    checkOut: { create: checkOutCreate },
+    booking: { findMany: bookingFindMany, count: bookingCount, findFirst: bookingFindFirst, updateMany: bookingUpdateMany, delete: bookingDelete },
+    hostel: { findMany: hostelFindMany },
+    bedAllocation: { create: allocationCreate, findFirst: allocationFindFirst, updateMany: allocationUpdateMany, deleteMany: allocationDeleteMany },
+    checkIn: { create: checkInCreate, deleteMany: checkInDeleteMany },
+    checkOut: { create: checkOutCreate, deleteMany: checkOutDeleteMany },
     bed: { findFirst: bedFindFirst, findMany: bedFindMany },
     $transaction: transaction,
   } as unknown as PrismaService);
@@ -29,21 +36,27 @@ describe('BookingsService', () => {
     vi.clearAllMocks();
     userRoleFindMany.mockResolvedValue([]);
     bookingFindMany.mockResolvedValue([]);
+    bookingCount.mockResolvedValue(0);
+    hostelFindMany.mockResolvedValue([]);
     bookingFindFirst.mockResolvedValue(null);
     bookingUpdateMany.mockResolvedValue({ count: 1 });
+    bookingDelete.mockResolvedValue({ id: 'booking-1' });
     bedFindFirst.mockResolvedValue({ id: 'bed-1' });
     bedFindMany.mockResolvedValue([]);
     allocationFindFirst.mockResolvedValue(null);
     allocationCreate.mockResolvedValue({ id: 'allocation-1' });
     allocationUpdateMany.mockResolvedValue({ count: 1 });
+    allocationDeleteMany.mockResolvedValue({ count: 1 });
     checkInCreate.mockResolvedValue({ id: 'check-in-1' });
+    checkInDeleteMany.mockResolvedValue({ count: 1 });
     checkOutCreate.mockResolvedValue({ id: 'check-out-1' });
+    checkOutDeleteMany.mockResolvedValue({ count: 1 });
     transaction.mockImplementation((callback) => callback({
-      booking: { findFirst: bookingFindFirst, updateMany: bookingUpdateMany },
+      booking: { findFirst: bookingFindFirst, updateMany: bookingUpdateMany, delete: bookingDelete },
       bed: { findFirst: bedFindFirst },
-      bedAllocation: { create: allocationCreate, findFirst: allocationFindFirst, updateMany: allocationUpdateMany },
-      checkIn: { create: checkInCreate },
-      checkOut: { create: checkOutCreate },
+      bedAllocation: { create: allocationCreate, findFirst: allocationFindFirst, updateMany: allocationUpdateMany, deleteMany: allocationDeleteMany },
+      checkIn: { create: checkInCreate, deleteMany: checkInDeleteMany },
+      checkOut: { create: checkOutCreate, deleteMany: checkOutDeleteMany },
     }));
   });
 
@@ -61,6 +74,26 @@ describe('BookingsService', () => {
     await expect(service.checkOutForUser('admin-1', 'allocation-1', {})).resolves.toEqual({ id: 'check-out-1' });
     expect(allocationUpdateMany).toHaveBeenCalledWith({ where: expect.objectContaining({ id: 'allocation-1', status: 'ACTIVE', endedAt: null }), data: expect.objectContaining({ status: 'COMPLETED', endedAt: expect.any(Date) }) });
     expect(checkOutCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ allocationId: 'allocation-1', checkedOutAt: expect.any(Date) }), select: expect.any(Object) });
+  });
+
+  it('cancels an active stay and frees its allocation', async () => {
+    userRoleFindMany.mockResolvedValue([{ organizationId: 'org-1', hostelId: null, role: { name: 'HOSTEL_ADMIN' } }]);
+    bookingFindFirst.mockResolvedValue({ id: 'booking-1', status: 'APPROVED', allocations: [{ id: 'allocation-1' }] });
+    await expect(service.cancelForUser('admin-1', 'booking-1')).resolves.toEqual({ id: 'booking-1', status: 'CANCELLED' });
+    expect(allocationUpdateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['allocation-1'] }, status: 'ACTIVE', endedAt: null }, data: { status: 'CANCELLED' },
+    });
+    expect(bookingUpdateMany).toHaveBeenCalledWith({ where: { id: 'booking-1', status: 'APPROVED' }, data: { status: 'CANCELLED' } });
+  });
+
+  it('deletes only completed/cancelled bookings with their event history', async () => {
+    userRoleFindMany.mockResolvedValue([{ organizationId: 'org-1', hostelId: null, role: { name: 'HOSTEL_ADMIN' } }]);
+    bookingFindFirst.mockResolvedValue({ id: 'booking-1', status: 'FULFILLED', allocations: [{ id: 'allocation-1' }] });
+    await expect(service.deleteForUser('admin-1', 'booking-1')).resolves.toEqual({ id: 'booking-1', status: 'deleted' });
+    expect(checkOutDeleteMany).toHaveBeenCalledWith({ where: { allocationId: { in: ['allocation-1'] } } });
+    expect(checkInDeleteMany).toHaveBeenCalledWith({ where: { allocationId: { in: ['allocation-1'] } } });
+    expect(allocationDeleteMany).toHaveBeenCalledWith({ where: { id: { in: ['allocation-1'] } } });
+    expect(bookingDelete).toHaveBeenCalledWith({ where: { id: 'booking-1' } });
   });
 
   it('preserves allocation history and creates a replacement when transferring beds', async () => {
@@ -90,6 +123,7 @@ describe('BookingsService', () => {
     bookingFindMany.mockResolvedValue([{ id: 'booking-1' }]);
     await expect(service.listForUser('admin-1', { page: 2, pageSize: 20 })).resolves.toEqual({
       bookings: [{ id: 'booking-1' }], page: 2, pageSize: 20, hasMore: false,
+      stats: { total: 0, active: 0, upcoming: 0, completed: 0 }, hostels: [],
     });
     expect(bookingFindMany).toHaveBeenCalledWith({
       where: {
@@ -106,6 +140,28 @@ describe('BookingsService', () => {
             organization: { select: { id: true, name: true } },
           },
         },
+        allocations: {
+          orderBy: [{ startsAt: 'desc' }, { id: 'asc' }],
+          take: 1,
+          select: {
+            id: true, startsAt: true, endsAt: true, endedAt: true, status: true,
+            bed: {
+              select: {
+                room: {
+                  select: {
+                    number: true,
+                    floor: {
+                      select: {
+                        number: true,
+                        building: { select: { hostel: { select: { id: true, name: true } } } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], skip: 20, take: 21,
     });
@@ -119,6 +175,20 @@ describe('BookingsService', () => {
     expect(bookingFindMany.mock.calls[0]?.[0].where).toEqual({
       student: { archivedAt: null, organization: { archivedAt: null } },
     });
+  });
+
+  it('filters upcoming bookings and requested dates, and counts upcoming stays live', async () => {
+    userRoleFindMany.mockResolvedValue([{ organizationId: 'org-1', hostelId: null, role: { name: 'HOSTEL_ADMIN' } }]);
+    const today = new Date();
+    const midnight = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+    await service.listForUser('admin-1', { page: 1, pageSize: 25, status: 'upcoming', dateFrom: '2027-03-01', dateTo: '2027-03-31' });
+    expect(bookingFindMany.mock.calls[0]?.[0].where).toEqual(expect.objectContaining({
+      status: { in: ['REQUESTED', 'APPROVED'] },
+      requestedFrom: { gt: midnight, gte: new Date('2027-03-01T00:00:00.000Z'), lt: new Date('2027-04-01T00:00:00.000Z') },
+    }));
+    expect(bookingCount).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ status: { in: ['REQUESTED', 'APPROVED'] }, requestedFrom: { gt: midnight } }),
+    }));
   });
 
   it('denies hostel-only and unassigned accounts', async () => {

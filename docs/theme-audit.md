@@ -12,7 +12,7 @@
 
 Before the fix, the root HTML was explicitly light and there was no pre-hydration initialization. The provider only observed the DOM theme after React hydration, and its toggle changed the DOM only for the current page session. Therefore a fresh request started light on both local and Vercel origins. The origin distinction would matter for a persisted local-storage preference, but the original implementation did not persist one; it was not the underlying code-level cause.
 
-The fix adds a nonce-bearing inline bootstrap in the root layout. It reads local storage, then the theme cookie, then `prefers-color-scheme`, and applies the HTML theme before hydration. The shared toggle now persists to both local storage and the cookie. The root layout reads the cookie for server HTML and keeps `suppressHydrationWarning` on the `<html>` element that receives the early theme.
+The fix adds a nonce-bearing inline bootstrap in the root layout. It reads local storage, then the theme cookie, and falls back to `light` without consulting `prefers-color-scheme`. The shared toggle persists to both local storage and the cookie. The root layout reads the cookie for server HTML and keeps `suppressHydrationWarning` on the `<html>` element that receives the early theme. The custom provider's `defaultTheme` is `light`; system theme selection is disabled by omitting any system preference path.
 
 Local production HTTP verification returned `/login` with the bootstrap script and a script nonce matching the response CSP nonce. A request with `Cookie: hms-theme=dark` returned server HTML with `data-theme="dark"`.
 

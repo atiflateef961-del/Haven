@@ -309,7 +309,7 @@ export function DocumentPanel({ studentId, studentName }: { studentId: string; s
                 <li key={document.id}>
                   <strong>{document.documentType}</strong>
                   <span>{document.contentType ?? "File type not recorded"}</span>
-                  <span>Added {new Date(document.createdAt).toLocaleDateString("en", { dateStyle: "medium" })}</span>
+                  <span>Added {new Date(document.createdAt).toLocaleDateString("en", { dateStyle: "medium", timeZone: "UTC" })}</span>
                   {document.documentType.trim().toLowerCase() === "student photograph" &&
                     ["image/jpeg", "image/png"].includes(document.contentType ?? "") ? (
                     <>

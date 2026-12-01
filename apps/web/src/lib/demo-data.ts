@@ -15,7 +15,7 @@ import type { Room } from "@/lib/rooms";
 import type { Bed } from "@/lib/beds";
 
 /** Set false to return to API-only rendering. Non-empty API data always wins. */
-export const DEMO_MODE = true;
+export const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
 export const demoOrganizationId = "00000000-0000-4000-8000-000000000001";
 const hostelIds = [
@@ -139,12 +139,14 @@ export const demoMetricTrends = {
   availableBeds: [26, 28, 29, 29, 32, 34], students: [6, 7, 7, 8, 9, 10], revenue: demoMonthlyCollections.map(({ amount }) => amount),
 };
 
-export const demoVisitorStudents: VisitorStudent[] = demoStudents.map(({ id, studentNumber, firstName, lastName }) => ({ id, studentNumber, firstName, lastName }));
+export const demoVisitorStudents: VisitorStudent[] = demoStudents.map(({ id, studentNumber, firstName, lastName }) => ({ id, studentNumber, firstName, lastName, currentRoom: null }));
 export const demoVisitors: VisitorVisit[] = demoStudents.slice(0, 6).map((student, index) => ({
   id: `00000000-0000-4000-8000-${String(801 + index).padStart(12, "0")}`,
   visitAt: `2026-11-${String(17 - index).padStart(2, "0")}T${String(9 + index).padStart(2, "0")}:00:00.000Z`,
+  expectedCheckoutAt: null,
+  checkedOutAt: null,
   purpose: ["Family visit", "Document drop-off", "Student meeting", "Personal visit", "Pickup", "Family visit"][index],
-  status: index === 0 ? "PENDING" : "COMPLETED", visitor: { name: ["Omar Raza", "Nadia Khan", "Asif Hussain", "Rubina Malik", "Tariq Iqbal", "Sadia Noor"][index], phone: `0300-${String(7654321 + index).padStart(7, "0")}` },
+  status: index === 0 ? "PENDING" : "COMPLETED", visitor: { name: ["Omar Raza", "Nadia Khan", "Asif Hussain", "Rubina Malik", "Tariq Iqbal", "Sadia Noor"][index], phone: `0300-${String(7654321 + index).padStart(7, "0")}`, idProofNumber: null },
   student: demoVisitorStudents[index],
 }));
 
@@ -156,13 +158,13 @@ export const demoComplaints: Complaint[] = [
   description: `${title} reported by a resident for follow-up by the hostel team.`, assignedStaffId: index % 2 ? demoComplaintStaff[index % demoComplaintStaff.length].id : null,
   createdAt: `2026-11-${String(17 - index).padStart(2, "0")}T10:00:00.000Z`, student: { id: demoStudents[index].id, organizationId: demoOrganizationId, studentNumber: demoStudents[index].studentNumber, firstName: demoStudents[index].firstName, lastName: demoStudents[index].lastName } } as Complaint));
 
-export const demoMaintenanceHostels: MaintenanceOption[] = demoHostels.map(({ id, organizationId, name }) => ({ id, organizationId, name }));
+export const demoMaintenanceHostels: MaintenanceOption[] = demoHostels.map(({ id, organizationId, name }) => ({ id, organizationId, name, buildings: [] }));
 export const demoMaintenanceStaff: MaintenanceStaff[] = demoComplaintStaff.map((member, index) => ({ id: member.id, employeeNumber: member.employeeNumber, user: member.user, hostelAssignments: [{ hostelId: hostelIds[index] }] }));
-export const demoMaintenanceComplaints: MaintenanceComplaint[] = demoComplaints.map(({ id, title }) => ({ id, title, organizationId: demoOrganizationId }));
+export const demoMaintenanceComplaints: MaintenanceComplaint[] = demoComplaints.map(({ id, title }) => ({ id, title, organizationId: demoOrganizationId, hostelId: null }));
 export const demoMaintenanceRequests: MaintenanceRequest[] = [
   "Replace corridor bulb", "Repair water pump", "Fix room window latch", "Inspect dining exhaust", "Service generator", "Repair bathroom tap", "Repaint study room",
-].map((title, index) => ({ id: `00000000-0000-4000-8000-${String(1001 + index).padStart(12, "0")}`, hostelId: hostelIds[index % 4], title,
-  description: `${title} reported during the November facilities round.`, status: ["OPEN", "ASSIGNED", "IN_PROGRESS", "COMPLETED"][index % 4] as MaintenanceRequest["status"],
+].map((title, index) => ({ id: `00000000-0000-4000-8000-${String(1001 + index).padStart(12, "0")}`, hostelId: hostelIds[index % 4], roomId: null, title,
+  description: `${title} reported during the November facilities round.`, category: ["ELECTRICAL", "PLUMBING", "FURNITURE", "CLEANING", "OTHER", "PLUMBING", "OTHER"][index] as MaintenanceRequest["category"], location: "Common area", reportedBy: "Facilities team", priority: "MEDIUM", scheduledAt: null, completedAt: null, cost: null, status: ["OPEN", "ASSIGNED", "IN_PROGRESS", "COMPLETED"][index % 4] as MaintenanceRequest["status"],
   complaintId: index < 4 ? demoComplaints[index].id : null, assigneeId: index % 3 ? demoMaintenanceStaff[index % 4].id : null,
   createdAt: `2026-11-${String(17 - index).padStart(2, "0")}T08:00:00.000Z`, complaint: index < 4 ? { title: demoComplaints[index].title, student: { userId: null, firstName: demoStudents[index].firstName, lastName: demoStudents[index].lastName, studentNumber: demoStudents[index].studentNumber } } : null,
   assignee: index % 3 ? { employeeNumber: demoMaintenanceStaff[index % 4].employeeNumber, user: demoMaintenanceStaff[index % 4].user } : null, hostel: { name: demoHostels[index % 4].name } }));
@@ -175,9 +177,9 @@ export const demoMessSchedules: MessSchedule[] = Array.from({ length: 21 }, (_, 
   const startHour = [8, 13, 20][mealIndex];
   const dayKey = String(day).padStart(2, "0");
   const hostelStudents = demoMessStudents.filter((student) => student.hostelIds.includes(hostelIds[0]));
-  return { id: `00000000-0000-4000-8000-${String(1101 + index).padStart(12, "0")}`, hostelId: hostelIds[0], mealType,
+  return { id: `00000000-0000-4000-8000-${String(1101 + index).padStart(12, "0")}`, hostelId: hostelIds[0], dayOfWeek: (index % 7) + 1, mealType,
     startsAt: `2026-11-${dayKey}T${String(startHour).padStart(2, "0")}:00:00.000Z`, endsAt: `2026-11-${dayKey}T${String(startHour + 1).padStart(2, "0")}:00:00.000Z`,
-    menu: ["Anda paratha, chai, seasonal fruit", "Chicken pulao, raita, salad", "Daal chawal, achar, kheer"][mealIndex], hostel: { name: demoHostels[0].name },
+    menu: ["Anda paratha, chai, seasonal fruit", "Chicken pulao, raita, salad", "Daal chawal, achar, kheer"][mealIndex], notes: null, hostel: { name: demoHostels[0].name },
     attendance: hostelStudents.slice(0, 1 + index % hostelStudents.length).map((student, row) => ({ studentId: student.id, attendedAt: `2026-11-${dayKey}T${String(startHour).padStart(2, "0")}:${String(row).padStart(2, "0")}:00.000Z` })) };
 });
 
@@ -187,7 +189,7 @@ export const demoStaff: ManagedStaff[] = demoStaffUsers.map((user, index) => ({ 
 export const demoBookings: BookingReview[] = demoStudents.slice(0, 6).map((student, index) => ({ id: `00000000-0000-4000-8000-${String(1201 + index).padStart(12, "0")}`,
   requestedFrom: `2026-11-${String(18 + index).padStart(2, "0")}T00:00:00.000Z`, requestedUntil: `2026-11-${String(23 + index).padStart(2, "0")}T00:00:00.000Z`,
   status: ["APPROVED", "APPROVED", "FULFILLED", "FULFILLED", "REJECTED", "APPROVED"][index] as BookingReview["status"], notes: null, createdAt: `2026-11-${String(12 + index).padStart(2, "0")}T09:00:00.000Z`,
-  student: { id: student.id, studentNumber: student.studentNumber, firstName: student.firstName, lastName: student.lastName, organization: { id: demoOrganizationId, name: "Haven University" } } }));
+  student: { id: student.id, studentNumber: student.studentNumber, firstName: student.firstName, lastName: student.lastName, organization: { id: demoOrganizationId, name: "Haven University" } }, allocations: [] }));
 
 export const demoInvoices: InvoiceSummary[] = demoStudents.slice(0, invoiceTotals.length).map((student, index) => ({ id: `00000000-0000-4000-8000-${String(1301 + index).padStart(12, "0")}`,
   number: `HMS-INV-2026-${String(index + 1).padStart(4, "0")}`, status: ["PAID", "ISSUED", "PARTIALLY_PAID", "OVERDUE", "PAID", "ISSUED", "PAID", "OVERDUE", "ISSUED", "PAID"][index],

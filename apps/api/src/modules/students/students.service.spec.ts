@@ -8,6 +8,7 @@ describe('StudentsService', () => {
   const studentCreate = vi.fn();
   const studentUpdateMany = vi.fn();
   const studentFindFirst = vi.fn();
+  const membershipFindFirst = vi.fn();
   const organizationFindFirst = vi.fn();
   const organizationFindMany = vi.fn();
   const guardianFindMany = vi.fn();
@@ -19,6 +20,8 @@ describe('StudentsService', () => {
   const studentDocumentFindFirst = vi.fn();
   const studentDocumentDeleteMany = vi.fn();
   const bedAllocationFindMany = vi.fn();
+  const bedAllocationUpdateMany = vi.fn();
+  const checkOutCreateMany = vi.fn();
   const bookingCreate = vi.fn();
   const bookingFindMany = vi.fn();
   const bookingUpdateMany = vi.fn();
@@ -30,6 +33,12 @@ describe('StudentsService', () => {
   const documentStorageRemove = vi.fn();
   const documentStorageRestore = vi.fn();
   const documentScannerScan = vi.fn();
+  const transaction = {
+    student: { findFirst: studentFindFirst, updateMany: studentUpdateMany },
+    bedAllocation: { findMany: bedAllocationFindMany, updateMany: bedAllocationUpdateMany },
+    checkOut: { createMany: checkOutCreateMany },
+    booking: { updateMany: bookingUpdateMany },
+  };
   const service = new StudentsService({
     userRole: { findMany: userRoleFindMany },
     student: {
@@ -38,6 +47,7 @@ describe('StudentsService', () => {
       updateMany: studentUpdateMany,
       findFirst: studentFindFirst,
     },
+    membership: { findFirst: membershipFindFirst },
     guardian: {
       findMany: guardianFindMany,
       create: guardianCreate,
@@ -50,11 +60,13 @@ describe('StudentsService', () => {
       findFirst: studentDocumentFindFirst,
       deleteMany: studentDocumentDeleteMany,
     },
-    bedAllocation: { findMany: bedAllocationFindMany },
+    bedAllocation: { findMany: bedAllocationFindMany, updateMany: bedAllocationUpdateMany },
+    checkOut: { createMany: checkOutCreateMany },
     booking: { create: bookingCreate, findMany: bookingFindMany, updateMany: bookingUpdateMany, findFirst: bookingFindFirst },
     organization: { findFirst: organizationFindFirst, findMany: organizationFindMany },
     staff: { findFirst: staffFindFirst },
     attendance: { upsert: attendanceUpsert },
+    $transaction: (callback: (transaction: typeof transaction) => unknown) => callback(transaction),
   } as unknown as PrismaService, {
     write: documentStorageWrite,
     read: documentStorageRead,
@@ -137,6 +149,11 @@ describe('StudentsService', () => {
         email: true,
         phone: true,
         dateOfBirth: true,
+        gender: true,
+        fatherName: true,
+        nationalId: true,
+        homeAddress: true,
+        bio: true,
         educationInstitution: true,
         educationProgram: true,
         educationYear: true,
@@ -168,7 +185,9 @@ describe('StudentsService', () => {
       select: {
         id: true, organizationId: true, studentNumber: true,
         firstName: true, lastName: true, email: true, phone: true, dateOfBirth: true,
+        gender: true, fatherName: true, nationalId: true, homeAddress: true, bio: true,
         educationInstitution: true, educationProgram: true, educationYear: true,
+        hostelPreference: true, roomPreference: true,
         status: true,
       },
     });
@@ -648,35 +667,30 @@ describe('StudentsService', () => {
     expect(guardianCreate).not.toHaveBeenCalled();
   });
 
-  it('archives an active student atomically only when no allocation is active', async () => {
+  it('archives a student atomically and retains the existing room allocation history', async () => {
     userRoleFindMany.mockResolvedValue([{
       organizationId: 'org-1', hostelId: null, role: { name: 'HOSTEL_ADMIN' },
     }]);
     studentUpdateMany.mockResolvedValueOnce({ count: 1 });
     const result = await service.archiveForUser('admin-1', 'student-1');
     expect(studentUpdateMany).toHaveBeenCalledWith({
-      where: {
-        id: 'student-1',
-        archivedAt: null,
-        organization: { archivedAt: null },
-        organizationId: { in: ['org-1'] },
-        allocations: { none: { endedAt: null } },
-      },
+      where: { id: 'student-1', archivedAt: null, organization: { archivedAt: null }, organizationId: { in: ['org-1'] } },
       data: { archivedAt: expect.any(Date) },
     });
-    expect(result).toMatchObject({ id: 'student-1', archivedAt: expect.any(Date) });
+    expect(result).toMatchObject({ id: 'student-1', archivedAt: expect.any(Date), releasedAllocations: 0 });
   });
 
-  it('reports active allocations as a conflict and hides out-of-scope students', async () => {
+  it('checks out active allocations before archiving and hides out-of-scope students', async () => {
     userRoleFindMany.mockResolvedValue([{
       organizationId: 'org-1', hostelId: null, role: { name: 'HOSTEL_ADMIN' },
     }]);
-    studentUpdateMany.mockResolvedValueOnce({ count: 0 });
-    studentFindFirst.mockResolvedValueOnce({ id: 'student-1' });
+    bedAllocationFindMany.mockResolvedValueOnce([{ id: 'allocation-1', bookingId: 'booking-1', startsAt: new Date(Date.now() - 1000) }]);
+    studentUpdateMany.mockResolvedValueOnce({ count: 1 });
     await expect(service.archiveForUser('admin-1', 'student-1'))
-      .rejects.toBeInstanceOf(ConflictException);
+      .resolves.toMatchObject({ releasedAllocations: 1 });
+    expect(bedAllocationUpdateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'COMPLETED', endedAt: expect.any(Date) } }));
+    expect(checkOutCreateMany).toHaveBeenCalledWith({ data: [expect.objectContaining({ allocationId: 'allocation-1', checkedOutAt: expect.any(Date) })] });
 
-    studentUpdateMany.mockResolvedValueOnce({ count: 0 });
     studentFindFirst.mockResolvedValueOnce(null);
     await expect(service.archiveForUser('admin-1', 'other-student'))
       .rejects.toBeInstanceOf(NotFoundException);
@@ -708,5 +722,35 @@ describe('StudentsService', () => {
       name: 'Changed',
     })).rejects.toBeInstanceOf(NotFoundException);
     expect(guardianFindFirst).not.toHaveBeenCalled();
+  });
+
+  it('creates a self-service profile in the signed-in user organization', async () => {
+    studentFindFirst.mockResolvedValueOnce(null);
+    membershipFindFirst.mockResolvedValueOnce({ organizationId: 'org-self' });
+    studentCreate.mockResolvedValueOnce({ id: 'student-self', email: 'atif@example.com' });
+
+    await expect(service.createMyProfile('user-self', {
+      firstName: 'Atif', lastName: 'Khan', email: 'ATIF@example.com', phone: '555-0100',
+    })).resolves.toMatchObject({ id: 'student-self' });
+    expect(membershipFindFirst).toHaveBeenCalledWith({
+      where: { userId: 'user-self', organization: { archivedAt: null } },
+      orderBy: { joinedAt: 'asc' },
+      select: { organizationId: true },
+    });
+    expect(studentCreate).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        organizationId: 'org-self', userId: 'user-self', studentNumber: 'SELF-user-self',
+        email: 'atif@example.com', phone: '555-0100',
+      }),
+    }));
+  });
+
+  it('returns the existing profile instead of creating a second one', async () => {
+    studentFindFirst.mockResolvedValueOnce({ id: 'existing-profile' });
+    studentFindFirst.mockResolvedValueOnce({ id: 'existing-profile', firstName: 'Atif' });
+    await expect(service.createMyProfile('user-self', {
+      firstName: 'Atif', lastName: 'Khan', email: 'atif@example.com',
+    })).resolves.toMatchObject({ id: 'existing-profile' });
+    expect(studentCreate).not.toHaveBeenCalled();
   });
 });

@@ -27,6 +27,11 @@ export class OperationsController {
   create(@CurrentUser() user: AuthenticatedUser, @Body({ schema: createVisitorSchema }) body: CreateVisitorDto) {
     return this.operations.createVisitor(user.id, body);
   }
+
+  @Patch(':visitId/check-out')
+  checkOut(@CurrentUser() user: AuthenticatedUser, @Param('visitId', { schema: z.uuid() }) visitId: string) {
+    return this.operations.checkOutVisitor(user.id, visitId);
+  }
 }
 
 @Controller('api/v1/complaints')

@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "./api-base-url";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -7,7 +8,7 @@ export type InvoiceSummary = {
   student: { id: string; studentNumber: string; firstName: string; lastName: string; organization: { id: string; name: string } };
 };
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const apiUrl = getApiBaseUrl();
 
 async function authenticatedFetch(path: string) {
   const session = (await cookies()).get("hms_session")?.value;
@@ -71,3 +72,4 @@ export async function getInvoiceDetail(id: string) {
     typeof invoice.paidAmount !== "string" || typeof invoice.balanceDue !== "string") return { status: "unavailable" as const };
   return { status: "ok" as const, invoice: value as Record<string, unknown> & InvoiceSummary & { paidAmount: string; balanceDue: string; items: Array<Record<string, string | number>>; payments: Array<Record<string, string | number | null>> } };
 }
+

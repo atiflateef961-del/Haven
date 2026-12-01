@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { headers, cookies } from "next/headers";
 import "./globals.css";
+import "./haven-light.css";
 import { AmbientBackground } from "@/components/motion/ambient-background";
 import { MotionProvider } from "@/components/motion/motion-provider";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { isTheme, THEME_COOKIE_NAME, type Theme } from "@/lib/theme";
 
 export const metadata: Metadata = {
-  title: "Hostel Management System",
+  title: "Haven Management | Workspace",
   description: "Hostel operations management application.",
 };
 
@@ -29,7 +30,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
       </head>
-      <body>
+      <body suppressHydrationWarning>
         <ThemeProvider defaultTheme={defaultTheme}>
           <MotionProvider>
             <AmbientBackground />

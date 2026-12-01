@@ -1,15 +1,34 @@
 "use client";
 
-import { MotionConfig, useReducedMotion } from "framer-motion";
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { MotionConfig } from "framer-motion";
+import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { createMotionVariants } from "@/lib/motion";
 
 const ReducedMotionContext = createContext(true);
+const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
+
+function subscribeToMotionPreference(onChange: () => void) {
+  const mediaQuery = window.matchMedia(reducedMotionQuery);
+  mediaQuery.addEventListener("change", onChange);
+  return () => mediaQuery.removeEventListener("change", onChange);
+}
+
+function getMotionPreference() {
+  return window.matchMedia(reducedMotionQuery).matches;
+}
+
+function getServerMotionPreference() {
+  // Keep server HTML and the first hydration render identical. The browser
+  // preference is applied immediately after hydration by useSyncExternalStore.
+  return true;
+}
 
 export function MotionProvider({ children }: { children: ReactNode }) {
-  const userPreference = useReducedMotion();
-  // Start in the safer static state until the browser preference is available.
-  const reduceMotion = userPreference !== false;
+  const reduceMotion = useSyncExternalStore(
+    subscribeToMotionPreference,
+    getMotionPreference,
+    getServerMotionPreference,
+  );
 
   return (
     <ReducedMotionContext.Provider value={reduceMotion}>

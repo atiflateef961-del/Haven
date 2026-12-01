@@ -12,8 +12,10 @@ export function createContentSecurityPolicy({
   const directives = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isProduction ? '' : " 'unsafe-eval'"}`,
-    `style-src 'self' 'nonce-${nonce}'`,
-    "style-src-attr 'unsafe-inline'",
+    isProduction
+      ? `style-src 'self' 'nonce-${nonce}'`
+      : "style-src 'self' 'unsafe-inline'",
+    isProduction ? "style-src-attr 'none'" : "style-src-attr 'unsafe-inline'",
     "img-src 'self' data: blob: https://i.pravatar.cc",
     "font-src 'self' data:",
     `connect-src ${["'self'", apiOrigin].filter(Boolean).join(' ')}${isProduction ? '' : ' ws: wss:'}`,

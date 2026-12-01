@@ -5,7 +5,7 @@ import { useTheme } from "./theme-provider";
 
 export function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
-  const nextTheme = theme === "dark" ? "light" : "dark";
+  const title = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
 
   return (
     <>
@@ -13,27 +13,22 @@ export function ThemeToggle() {
         className="ui-theme-toggle"
         variant="secondary"
         size="sm"
+        iconOnly
         type="button"
-        aria-label={`Switch to ${nextTheme} theme`}
-        aria-pressed={theme === "light"}
+        aria-label={title}
+        aria-pressed={theme === "dark"}
+        title={title}
+        data-tooltip={title}
+        data-theme-state={theme}
         onClick={toggleTheme}
       >
-        {theme === "dark" ? (
-          <>
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <circle cx="12" cy="12" r="4" />
-              <path strokeLinecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
-            </svg>
-            Light theme
-          </>
-        ) : (
-          <>
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M20.2 15.4A8.8 8.8 0 0 1 8.6 3.8 8.8 8.8 0 1 0 20.2 15.4Z" />
-            </svg>
-            Dark theme
-          </>
-        )}
+        <svg className="ui-theme-toggle__moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M20.2 15.4A8.8 8.8 0 0 1 8.6 3.8 8.8 8.8 0 1 0 20.2 15.4Z" />
+        </svg>
+        <svg className="ui-theme-toggle__sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <circle cx="12" cy="12" r="4" />
+          <path strokeLinecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+        </svg>
       </Button>
     </>
   );

@@ -10,7 +10,7 @@ export function AnimatedMetricValue({ value }: { value: number }) {
     const element = valueRef.current;
     if (!element) return;
 
-    const formattedValue = (amount: number) => Math.round(amount).toLocaleString();
+    const formattedValue = (amount: number) => Math.round(amount).toLocaleString("en-US");
     const target = Number.isFinite(value) ? value : 0;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -38,5 +38,5 @@ export function AnimatedMetricValue({ value }: { value: number }) {
     return () => window.cancelAnimationFrame(frame);
   }, [value]);
 
-  return <span ref={valueRef} aria-label={value.toLocaleString()}>{value.toLocaleString()}</span>;
+  return <span ref={valueRef} aria-label={value.toLocaleString("en-US")}>{value.toLocaleString("en-US")}</span>;
 }

@@ -13,10 +13,17 @@ export const createStudentSchema = z.object({
   email: optionalEmail,
   phone: optionalPhone,
   dateOfBirth: z.iso.date().optional(),
+  gender: z.enum(['Male', 'Female', 'Other']).optional(),
+  fatherName: optionalText(160),
+  guardianName: optionalText(160),
+  guardianPhone: optionalPhone,
+  nationalId: optionalText(15),
+  homeAddress: optionalText(500),
+  bio: z.string().trim().max(5000).optional(),
   educationInstitution: optionalText(180),
   educationProgram: optionalText(180),
   educationYear: optionalText(40),
   status: studentStatusSchema.optional(),
-}).strict();
+}).strict().refine((value) => Boolean(value.guardianName) === Boolean(value.guardianPhone), 'Guardian name and phone must be provided together');
 
 export type CreateStudentDto = z.infer<typeof createStudentSchema>;

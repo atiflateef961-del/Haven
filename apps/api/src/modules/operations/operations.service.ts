@@ -14,23 +14,45 @@ export class OperationsService {
   constructor(private readonly prisma: PrismaService, private readonly notifications: NotificationsService) {}
 
   async createComplaint(userId: string, input: CreateComplaintDto) {
-    const student = await this.prisma.student.findFirst({
-      where: { userId, archivedAt: null, organization: { archivedAt: null } },
-      select: { id: true, organizationId: true },
-    });
-    if (!student) throw new NotFoundException('Active student profile not found');
+    let scope: Scope | null = null;
+    try { scope = await this.getScope(userId); } catch (error) {
+      if (!(error instanceof ForbiddenException)) throw error;
+    }
+    const student = input.studentId
+      ? await this.prisma.student.findFirst({ where: { id: input.studentId, archivedAt: null, organization: { archivedAt: null }, ...(scope ? this.studentScope(scope) : { userId }) }, select: { id: true, organizationId: true, firstName: true, lastName: true, userId: true } })
+      : scope ? null : await this.prisma.student.findFirst({ where: { userId, archivedAt: null, organization: { archivedAt: null } }, select: { id: true, organizationId: true, firstName: true, lastName: true, userId: true } });
+    if (input.studentId && !student) throw new NotFoundException('Student is not available in your assigned scope');
+    let hostelId = input.hostelId ?? null;
+    let organizationId = student?.organizationId ?? null;
+    if (hostelId) {
+      if (!scope || !(await this.getAllowedHostelIds(scope)).includes(hostelId)) throw new NotFoundException('Hostel is outside your assigned scope');
+      const hostel = await this.prisma.hostel.findFirst({ where: { id: hostelId, archivedAt: null }, select: { organizationId: true } });
+      if (!hostel) throw new NotFoundException('Hostel is unavailable');
+      if (organizationId && organizationId !== hostel.organizationId) throw new BadRequestException('Selected student and hostel must belong to the same organization');
+      organizationId = hostel.organizationId;
+    }
+    if (!organizationId) throw new NotFoundException('Select a student or an accessible hostel for this complaint');
+    if (input.roomId) {
+      const room = await this.prisma.room.findFirst({ where: { id: input.roomId, floor: { building: { hostelId: hostelId ?? undefined, hostel: { organizationId } } } }, select: { id: true } });
+      if (!room) throw new NotFoundException('Room is outside the selected hostel');
+    }
     const complaint = await this.prisma.complaint.create({
-      data: { studentId: student.id, title: input.title, description: input.description },
-      select: { id: true, title: true, description: true, status: true, createdAt: true },
+      data: {
+        studentId: student?.id ?? null, hostelId, roomId: input.roomId ?? null,
+        title: input.title, description: input.description, category: input.category, priority: input.priority,
+        reportedBy: input.reportedBy ?? (student ? `${student.firstName} ${student.lastName}` : null),
+        ...(input.reportedAt ? { reportedAt: new Date(input.reportedAt) } : {}),
+      },
+      select: { id: true, title: true, description: true, status: true, category: true, priority: true, reportedBy: true, reportedAt: true, hostelId: true, roomId: true, createdAt: true },
     });
     const recipients = await this.prisma.userRole.findMany({
-      where: { organizationId: student.organizationId, role: { name: { in: ['HOSTEL_ADMIN', 'WARDEN'] } } },
+      where: { organizationId, role: { name: { in: ['HOSTEL_ADMIN', 'WARDEN'] } } },
       select: { userId: true },
     });
     await Promise.all([...new Set(recipients.map((recipient) => recipient.userId))].map((recipientId) =>
       this.notifications.create({
-        userId: recipientId, organizationId: student.organizationId,
-        title: 'New student complaint', body: `${input.title} was submitted by a student.`,
+        userId: recipientId, organizationId,
+        title: 'New complaint', body: `${input.title} was reported.`,
       }),
     ));
     return complaint;
@@ -48,37 +70,48 @@ export class OperationsService {
       if (!student) throw error;
       const complaints = await this.prisma.complaint.findMany({
         where: { studentId: student.id }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], take: 100,
-        select: { id: true, title: true, description: true, status: true, assignedStaffId: true, createdAt: true, updatedAt: true },
+        select: { id: true, title: true, description: true, status: true, category: true, priority: true, reportedBy: true, reportedAt: true, hostelId: true, roomId: true, assignedStaffId: true, createdAt: true, updatedAt: true, hostel: { select: { name: true } }, room: { select: { number: true, floor: { select: { number: true } } } } },
       });
-      return { complaints, staff: [], canManage: false, canSubmit: true };
+      return { complaints, staff: [], hostels: [], students: [], canManage: false, canSubmit: true };
     }
     const fullOrganizationIds = scope.global ? scope.organizationIds : scope.organizationWideIds;
     const staffScope = [
       ...(fullOrganizationIds.length ? [{ organizationId: { in: fullOrganizationIds } }] : []),
       ...(scope.hostelIds.length ? [{ hostelAssignments: { some: { hostelId: { in: scope.hostelIds } } } }] : []),
     ];
-    const [complaints, staff] = await Promise.all([
+    const allowedHostelIds = await this.getAllowedHostelIds(scope);
+    const [complaints, staff, hostels, students] = await Promise.all([
       this.prisma.complaint.findMany({
-        where: { student: { archivedAt: null, organization: { archivedAt: null }, ...this.studentScope(scope) } },
+        where: { OR: [
+          { student: { archivedAt: null, organization: { archivedAt: null }, ...this.studentScope(scope) } },
+          { hostelId: { in: allowedHostelIds } },
+        ] },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], take: 100,
         select: {
-          id: true, title: true, description: true, status: true, assignedStaffId: true, createdAt: true, updatedAt: true,
+          id: true, title: true, description: true, status: true, category: true, priority: true, reportedBy: true, reportedAt: true, hostelId: true, roomId: true, assignedStaffId: true, createdAt: true, updatedAt: true,
           student: { select: { id: true, organizationId: true, studentNumber: true, firstName: true, lastName: true } },
+          hostel: { select: { name: true } }, room: { select: { number: true, floor: { select: { number: true } } } },
         },
       }),
       this.prisma.staff.findMany({
         where: { archivedAt: null, OR: staffScope }, orderBy: [{ employeeNumber: 'asc' }, { id: 'asc' }], take: 100,
         select: { id: true, organizationId: true, employeeNumber: true, jobTitle: true, user: { select: { firstName: true, lastName: true } } },
       }),
+      this.prisma.hostel.findMany({ where: { id: { in: allowedHostelIds } }, orderBy: { name: 'asc' }, select: { id: true, name: true, buildings: { select: { id: true, floors: { select: { id: true, number: true, rooms: { where: { archivedAt: null }, select: { id: true, number: true } } } } } } } }),
+      this.prisma.student.findMany({ where: { archivedAt: null, organization: { archivedAt: null }, ...this.studentScope(scope) }, orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }], take: 100, select: { id: true, organizationId: true, studentNumber: true, firstName: true, lastName: true } }),
     ]);
-    return { complaints, staff, canManage: true, canSubmit: false };
+    return { complaints, staff, hostels, students, canManage: true, canSubmit: true };
   }
 
   async updateComplaint(userId: string, complaintId: string, input: UpdateComplaintDto) {
     const scope = await this.getScope(userId);
-    const where = { id: complaintId, student: { archivedAt: null, organization: { archivedAt: null }, ...this.studentScope(scope) } };
+    const allowedHostelIds = await this.getAllowedHostelIds(scope);
+    const where = { id: complaintId, OR: [
+      { student: { archivedAt: null, organization: { archivedAt: null }, ...this.studentScope(scope) } },
+      { hostelId: { in: allowedHostelIds } },
+    ] };
     const existing = await this.prisma.complaint.findFirst({
-      where, select: { id: true, status: true, assignedStaffId: true, student: { select: { organizationId: true, userId: true } } },
+      where, select: { id: true, status: true, assignedStaffId: true, student: { select: { organizationId: true, userId: true } }, hostel: { select: { organizationId: true } } },
     });
     if (!existing) throw new NotFoundException('Complaint not found');
     if (input.status && input.status !== existing.status) {
@@ -87,16 +120,16 @@ export class OperationsService {
     }
     if (input.assignedStaffId) {
       const assignee = await this.prisma.staff.findFirst({
-        where: { id: input.assignedStaffId, archivedAt: null, organizationId: existing.student.organizationId }, select: { id: true },
+        where: { id: input.assignedStaffId, archivedAt: null, organizationId: existing.student?.organizationId ?? existing.hostel?.organizationId ?? undefined }, select: { id: true },
       });
       if (!assignee) throw new NotFoundException('Staff member is not in the complaint organization');
     }
     const updated = await this.prisma.complaint.update({
       where: { id: complaintId },
-      data: { status: input.status, assignedStaffId: input.assignedStaffId },
-      select: { id: true, title: true, status: true, assignedStaffId: true, updatedAt: true },
+      data: { status: input.status, assignedStaffId: input.assignedStaffId, priority: input.priority },
+      select: { id: true, title: true, status: true, priority: true, assignedStaffId: true, updatedAt: true },
     });
-    if (existing.student.userId && (input.status || input.assignedStaffId !== undefined)) {
+    if (existing.student?.userId && (input.status || input.assignedStaffId !== undefined)) {
       const assigned = input.assignedStaffId !== undefined;
       await this.notifications.create({
         userId: existing.student.userId, organizationId: existing.student.organizationId,
@@ -115,13 +148,13 @@ export class OperationsService {
       this.prisma.maintenanceRequest.findMany({
         where: { hostelId: { in: hostelIds } }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], take: 100,
         select: {
-          id: true, hostelId: true, title: true, description: true, status: true, complaintId: true, assigneeId: true, createdAt: true, updatedAt: true,
+          id: true, hostelId: true, roomId: true, title: true, description: true, category: true, location: true, reportedBy: true, priority: true, scheduledAt: true, completedAt: true, cost: true, status: true, complaintId: true, assigneeId: true, createdAt: true, updatedAt: true,
           complaint: { select: { title: true, student: { select: { userId: true, firstName: true, lastName: true, studentNumber: true } } } },
           assignee: { select: { user: { select: { firstName: true, lastName: true } }, employeeNumber: true } },
           hostel: { select: { name: true } },
         },
       }),
-      this.prisma.hostel.findMany({ where: { id: { in: hostelIds } }, orderBy: [{ name: 'asc' }, { id: 'asc' }], select: { id: true, organizationId: true, name: true } }),
+      this.prisma.hostel.findMany({ where: { id: { in: hostelIds } }, orderBy: [{ name: 'asc' }, { id: 'asc' }], select: { id: true, organizationId: true, name: true, buildings: { select: { id: true, floors: { select: { id: true, number: true, rooms: { where: { archivedAt: null }, select: { id: true, number: true } } } } } } } }),
       this.prisma.staff.findMany({
         where: { archivedAt: null, organizationId: { in: scope.organizationIds }, hostelAssignments: { some: { hostelId: { in: hostelIds } } } },
         orderBy: [{ employeeNumber: 'asc' }, { id: 'asc' }], select: {
@@ -131,17 +164,15 @@ export class OperationsService {
         },
       }),
       this.prisma.complaint.findMany({
-        where: {
-          student: {
-            archivedAt: null,
-            organization: { archivedAt: null, id: { in: scope.organizationIds } },
-          },
-        },
+        where: { OR: [
+          { student: { archivedAt: null, organization: { archivedAt: null, id: { in: scope.organizationIds } } } },
+          { hostelId: { in: hostelIds } },
+        ] },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], take: 100,
-        select: { id: true, title: true, student: { select: { organizationId: true } } },
+        select: { id: true, title: true, hostelId: true, student: { select: { organizationId: true } } },
       }),
     ]);
-    return { requests, hostels, staff, complaints };
+    return { requests: requests.map((request) => ({ ...request, cost: request.cost === null ? null : Number(request.cost) })), hostels, staff, complaints };
   }
 
   async createMaintenance(userId: string, input: CreateMaintenanceDto) {
@@ -152,10 +183,17 @@ export class OperationsService {
       where: { id: input.hostelId, archivedAt: null }, select: { id: true, organizationId: true, name: true },
     });
     if (!hostel) throw new NotFoundException('Hostel is outside the assigned operations scope');
-    let complaint = null as { id: string; student: { userId: string | null } } | null;
+    if (input.roomId) {
+      const room = await this.prisma.room.findFirst({ where: { id: input.roomId, archivedAt: null, floor: { building: { hostelId: hostel.id } } }, select: { id: true } });
+      if (!room) throw new NotFoundException('Room is outside the selected hostel');
+    }
+    let complaint = null as { id: string; student: { userId: string | null } | null } | null;
     if (input.complaintId) {
       complaint = await this.prisma.complaint.findFirst({
-        where: { id: input.complaintId, student: { organizationId: hostel.organizationId, archivedAt: null } },
+        where: { id: input.complaintId, OR: [
+          { student: { organizationId: hostel.organizationId, archivedAt: null } },
+          { hostelId: hostel.id },
+        ] },
         select: { id: true, student: { select: { userId: true } } },
       });
       if (!complaint) throw new NotFoundException('Complaint is not in the selected hostel organization');
@@ -170,10 +208,16 @@ export class OperationsService {
       assigneeId = assignee.id;
     }
     const request = await this.prisma.maintenanceRequest.create({
-      data: { hostelId: hostel.id, complaintId: complaint?.id ?? null, assigneeId, title: input.title, description: input.description, status: assigneeId ? 'ASSIGNED' : 'OPEN' },
-      select: { id: true, hostelId: true, title: true, status: true, complaintId: true, assigneeId: true, createdAt: true },
+      data: {
+        hostelId: hostel.id, complaintId: complaint?.id ?? null, assigneeId, roomId: input.roomId ?? null,
+        title: input.title, description: input.description, category: input.category,
+        location: input.location ?? null, reportedBy: input.reportedBy ?? null, priority: input.priority,
+        scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
+        cost: input.cost ?? null, status: assigneeId ? 'ASSIGNED' : 'OPEN',
+      },
+      select: { id: true, hostelId: true, roomId: true, title: true, description: true, category: true, location: true, reportedBy: true, priority: true, scheduledAt: true, completedAt: true, cost: true, status: true, complaintId: true, assigneeId: true, createdAt: true },
     });
-    if (complaint?.student.userId) await this.notifications.create({
+    if (complaint?.student?.userId) await this.notifications.create({
       userId: complaint.student.userId, organizationId: hostel.organizationId,
       title: 'Maintenance request created', body: `${input.title} has been recorded for your complaint.`,
     });
@@ -184,7 +228,7 @@ export class OperationsService {
         title: 'Maintenance request assigned', body: `${input.title} was assigned to you.`,
       });
     }
-    return request;
+    return { ...request, cost: request.cost === null ? null : Number(request.cost) };
   }
 
   async updateMaintenance(userId: string, requestId: string, input: UpdateMaintenanceDto) {
@@ -218,16 +262,21 @@ export class OperationsService {
       assigneeUserId = assignee.userId;
     }
     const updated = await this.prisma.maintenanceRequest.update({
-      where: { id: requestId }, data: { status, assigneeId },
-      select: { id: true, title: true, status: true, assigneeId: true, updatedAt: true },
+      where: { id: requestId }, data: {
+        status, assigneeId,
+        scheduledAt: input.scheduledAt === undefined ? undefined : input.scheduledAt ? new Date(input.scheduledAt) : null,
+        cost: input.cost,
+        completedAt: status === 'COMPLETED' ? new Date() : undefined,
+      },
+      select: { id: true, title: true, status: true, assigneeId: true, scheduledAt: true, completedAt: true, cost: true, updatedAt: true },
     });
-    const recipientIds = [...new Set([existing.complaint?.student.userId, input.assigneeId !== undefined ? assigneeUserId : null].filter((id): id is string => Boolean(id)))];
+    const recipientIds = [...new Set([existing.complaint?.student?.userId, input.assigneeId !== undefined ? assigneeUserId : null].filter((id): id is string => Boolean(id)))];
     await Promise.all(recipientIds.map((recipientId) => this.notifications.create({
       userId: recipientId, organizationId: requestHostel.organizationId,
       title: input.assigneeId !== undefined ? 'Maintenance assignment updated' : 'Maintenance status updated',
       body: `Maintenance request “${existing.title}” is now ${updated.status}.`,
     })));
-    return updated;
+    return { ...updated, cost: updated.cost === null ? null : Number(updated.cost) };
   }
 
   async listMess(userId: string) {
@@ -238,7 +287,7 @@ export class OperationsService {
       this.prisma.messSchedule.findMany({
         where: { hostelId: { in: hostelIds } }, orderBy: [{ startsAt: 'desc' }, { id: 'asc' }], take: 100,
         select: {
-          id: true, hostelId: true, mealType: true, startsAt: true, endsAt: true, menu: true,
+          id: true, hostelId: true, dayOfWeek: true, mealType: true, startsAt: true, endsAt: true, menu: true, notes: true,
           hostel: { select: { name: true } },
           attendance: { select: { studentId: true, attendedAt: true } },
         },
@@ -283,12 +332,11 @@ export class OperationsService {
     const scope = await this.getScope(userId);
     const hostelIds = await this.getAllowedHostelIds(scope);
     if (!hostelIds.includes(input.hostelId)) throw new NotFoundException('Hostel is outside the assigned operations scope');
-    return this.prisma.messSchedule.create({
-      data: {
-        hostelId: input.hostelId, mealType: input.mealType, startsAt: new Date(input.startsAt),
-        endsAt: new Date(input.endsAt), menu: input.menu ?? null,
-      },
-      select: { id: true, hostelId: true, mealType: true, startsAt: true, endsAt: true, menu: true },
+    return this.prisma.messSchedule.upsert({
+      where: { hostelId_dayOfWeek_mealType: { hostelId: input.hostelId, dayOfWeek: input.dayOfWeek, mealType: input.mealType } },
+      create: { hostelId: input.hostelId, dayOfWeek: input.dayOfWeek, mealType: input.mealType, startsAt: new Date(input.startsAt), endsAt: new Date(input.endsAt), menu: input.menu ?? null, notes: input.notes ?? null },
+      update: { startsAt: new Date(input.startsAt), endsAt: new Date(input.endsAt), menu: input.menu ?? null, notes: input.notes ?? null },
+      select: { id: true, hostelId: true, dayOfWeek: true, mealType: true, startsAt: true, endsAt: true, menu: true, notes: true },
     });
   }
 
@@ -296,7 +344,7 @@ export class OperationsService {
     const scope = await this.getScope(userId);
     const hostelIds = await this.getAllowedHostelIds(scope);
     const existing = await this.prisma.messSchedule.findFirst({
-      where: { id: scheduleId, hostelId: { in: hostelIds } }, select: { id: true, startsAt: true, endsAt: true },
+      where: { id: scheduleId, hostelId: { in: hostelIds } }, select: { id: true, dayOfWeek: true, startsAt: true, endsAt: true },
     });
     if (!existing) throw new NotFoundException('Mess schedule not found');
     const startsAt = input.startsAt ? new Date(input.startsAt) : existing.startsAt;
@@ -304,8 +352,8 @@ export class OperationsService {
     if (endsAt <= startsAt) throw new BadRequestException('End time must be after start time');
     return this.prisma.messSchedule.update({
       where: { id: scheduleId },
-      data: { startsAt: input.startsAt ? startsAt : undefined, endsAt: input.endsAt ? endsAt : undefined, menu: input.menu },
-      select: { id: true, hostelId: true, mealType: true, startsAt: true, endsAt: true, menu: true },
+      data: { dayOfWeek: input.dayOfWeek, startsAt: input.startsAt ? startsAt : undefined, endsAt: input.endsAt ? endsAt : undefined, menu: input.menu, notes: input.notes },
+      select: { id: true, hostelId: true, dayOfWeek: true, mealType: true, startsAt: true, endsAt: true, menu: true, notes: true },
     });
   }
 
@@ -334,43 +382,109 @@ export class OperationsService {
     const scope = await this.getScope(userId);
     const student = await this.prisma.student.findFirst({
       where: { id: input.studentId, archivedAt: null, organization: { archivedAt: null }, ...this.studentScope(scope) },
-      select: { id: true },
+      select: {
+        id: true,
+        allocations: {
+          where: { status: 'ACTIVE', endedAt: null }, orderBy: [{ startsAt: 'desc' }, { id: 'asc' }], take: 1,
+          select: {
+            bed: { select: { room: { select: {
+              number: true,
+              floor: { select: { number: true, building: { select: { hostel: { select: { name: true } } } } } },
+            } } } },
+          },
+        },
+      },
     });
     if (!student) throw new NotFoundException('Student is not available in your assigned hostel scope');
     return this.prisma.$transaction(async (transaction) => {
       const visitor = await transaction.visitor.create({
-        data: { name: input.name, phone: input.phone ?? null }, select: { id: true },
+        data: { name: input.name, phone: input.phone ?? null, idProofNumber: input.idProofNumber ?? null }, select: { id: true },
       });
-      return transaction.visitorRequest.create({
+      const visit = await transaction.visitorRequest.create({
         data: {
           visitorId: visitor.id, studentId: student.id, purpose: input.purpose,
-          visitAt: new Date(input.visitAt), status: 'APPROVED',
+          visitAt: new Date(input.visitAt), expectedCheckoutAt: input.expectedCheckoutAt ? new Date(input.expectedCheckoutAt) : null, status: 'APPROVED',
         },
         select: {
           id: true, visitAt: true, purpose: true, status: true,
-          visitor: { select: { name: true, phone: true } },
+          expectedCheckoutAt: true, checkedOutAt: true,
+          visitor: { select: { name: true, phone: true, idProofNumber: true } },
           student: { select: { id: true, studentNumber: true, firstName: true, lastName: true } },
         },
       });
+      const allocation = student.allocations[0];
+      return { ...visit, visitor: { ...visit.visitor, idProofNumber: input.idProofNumber ?? null }, student: {
+        ...visit.student,
+        currentRoom: allocation ? `${allocation.bed.room.floor.building.hostel.name} · Floor ${allocation.bed.room.floor.number} · Room ${allocation.bed.room.number}` : null,
+      } };
     });
   }
 
   async listVisitors(userId: string) {
     const scope = await this.getScope(userId);
-    const [visits, students] = await Promise.all([this.prisma.visitorRequest.findMany({
+    const [visitRecords, students] = await Promise.all([this.prisma.visitorRequest.findMany({
       where: { student: { archivedAt: null, organization: { archivedAt: null }, ...this.studentScope(scope) } },
       orderBy: [{ visitAt: 'desc' }, { id: 'asc' }], take: 100,
       select: {
-        id: true, visitAt: true, purpose: true, status: true,
-        visitor: { select: { name: true, phone: true } },
-        student: { select: { id: true, studentNumber: true, firstName: true, lastName: true } },
+        id: true, visitAt: true, expectedCheckoutAt: true, checkedOutAt: true, purpose: true, status: true,
+        visitor: { select: { name: true, phone: true, idProofNumber: true } },
+        student: {
+          select: {
+            id: true, studentNumber: true, firstName: true, lastName: true,
+            allocations: {
+              where: { status: 'ACTIVE', endedAt: null }, orderBy: [{ startsAt: 'desc' }, { id: 'asc' }], take: 1,
+              select: {
+                bed: { select: { room: { select: {
+                  number: true,
+                  floor: { select: { number: true, building: { select: { hostel: { select: { name: true } } } } } },
+                } } } },
+              },
+            },
+          },
+        },
       },
     }), this.prisma.student.findMany({
       where: { archivedAt: null, organization: { archivedAt: null }, ...this.studentScope(scope) },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }], take: 100,
-      select: { id: true, studentNumber: true, firstName: true, lastName: true },
+      select: {
+        id: true, studentNumber: true, firstName: true, lastName: true,
+        allocations: {
+          where: { status: 'ACTIVE', endedAt: null }, orderBy: [{ startsAt: 'desc' }, { id: 'asc' }], take: 1,
+          select: {
+            bed: { select: { room: { select: {
+              number: true,
+              floor: { select: { number: true, building: { select: { hostel: { select: { name: true } } } } } },
+            } } } },
+          },
+        },
+      },
     })]);
-    return { visits, students };
+    const visits = visitRecords.map(({ student, ...visit }) => {
+      const allocation = student.allocations[0];
+      return { ...visit, student: {
+        id: student.id, studentNumber: student.studentNumber, firstName: student.firstName, lastName: student.lastName,
+        currentRoom: allocation ? `${allocation.bed.room.floor.building.hostel.name} · Floor ${allocation.bed.room.floor.number} · Room ${allocation.bed.room.number}` : null,
+      } };
+    });
+    return { visits, students: students.map(({ allocations, ...student }) => ({
+      ...student,
+      currentRoom: allocations[0] ? `${allocations[0].bed.room.floor.building.hostel.name} · Floor ${allocations[0].bed.room.floor.number} · Room ${allocations[0].bed.room.number}` : null,
+    })) };
+  }
+
+  async checkOutVisitor(userId: string, visitId: string) {
+    const scope = await this.getScope(userId);
+    const existing = await this.prisma.visitorRequest.findFirst({
+      where: { id: visitId, status: 'APPROVED', student: { archivedAt: null, organization: { archivedAt: null }, ...this.studentScope(scope) } },
+      select: { id: true },
+    });
+    if (!existing) throw new NotFoundException('Visitor entry is not currently inside your assigned scope');
+    const updated = await this.prisma.visitorRequest.updateMany({
+      where: { id: existing.id, status: 'APPROVED', checkedOutAt: null },
+      data: { status: 'COMPLETED', checkedOutAt: new Date() },
+    });
+    if (updated.count !== 1) throw new ConflictException('Visitor has already checked out');
+    return this.prisma.visitorRequest.findUnique({ where: { id: existing.id }, select: { id: true, status: true, checkedOutAt: true } });
   }
 
   private studentScope(scope: Scope) {

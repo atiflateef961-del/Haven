@@ -13,7 +13,8 @@ describe('createContentSecurityPolicy', () => {
     assert.match(policy, /script-src 'self' 'nonce-randomNonce123=' 'strict-dynamic'/);
     assert.match(policy, /connect-src 'self' https:\/\/api\.example\.test/);
     assert.match(policy, /img-src 'self' data: blob: https:\/\/i\.pravatar\.cc/);
-    assert.match(policy, /style-src-attr 'unsafe-inline'/);
+    assert.match(policy, /style-src-attr 'none'/);
+    assert.doesNotMatch(policy, /unsafe-inline/);
     assert.match(policy, /frame-ancestors 'none'/);
     assert.match(policy, /upgrade-insecure-requests/);
     assert.doesNotMatch(policy, /script-src[^;]*unsafe-inline/);

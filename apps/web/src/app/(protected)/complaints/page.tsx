@@ -13,6 +13,6 @@ export default async function ComplaintsPage() {
   return <main className="page-content" data-demo-data={isDemoPage ? "true" : undefined}><PageHeading eyebrow="DAILY OPERATIONS" title="Complaints" subtitle="Submit and track student concerns, or review and manage complaints in your assigned scope." />
     {result.status === "forbidden" ? <SurfaceCard role="status" padding="md">Your account does not have complaint access.</SurfaceCard> : null}
     {result.status === "unavailable" ? <SurfaceCard role="alert" padding="md">Complaint information is temporarily unavailable. Refresh to try again.</SurfaceCard> : null}
-    {result.status === "ok" ? <SurfaceCard as="section" padding="md"><ComplaintsWorkflow initialComplaints={result.complaints} staff={result.staff} canManage={result.canManage} canSubmit={result.canSubmit} /></SurfaceCard> : null}
+    {result.status === "ok" ? <SurfaceCard as="section" padding="md"><ComplaintsWorkflow initialComplaints={result.complaints} staff={result.staff} hostels={result.hostels} students={result.students} canManage={result.canManage} canSubmit={result.canSubmit} /></SurfaceCard> : null}
   </main>;
 }

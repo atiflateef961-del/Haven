@@ -3,12 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "predev": "node ../../scripts/port-guard.js web --check --dev",
+    "dev": "node ../../scripts/port-guard.js web --run dev",
     "build": "next build",
-    "start": "next start",
+    "start": "node ../../scripts/port-guard.js web --run start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test src/lib/api-url.test.mjs src/lib/csp-policy.test.mjs src/lib/invoice-csv.test.mjs src/lib/login-error.test.mjs src/lib/money.test.mjs"
+    "test": "node --test src/lib/api-url.test.mjs src/lib/csp-policy.test.mjs src/lib/invoice-csv.test.mjs src/lib/login-error.test.mjs src/lib/money.test.mjs ../../scripts/port-guard.test.cjs"
   },
   "dependencies": {
     "framer-motion": "^14.14.0",

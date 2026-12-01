@@ -109,7 +109,7 @@ export function DashboardNotifications({ notifications, emailFailures }: { notif
                 </Button>
               ) : null}
               <time dateTime={notification.createdAt}>
-                {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(notification.createdAt))}
+                {new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(notification.createdAt))}
               </time>
             </li>;
           })}

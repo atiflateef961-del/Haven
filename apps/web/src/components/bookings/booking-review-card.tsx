@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { SurfaceCard } from "@/components/ui/surface-card";
@@ -38,6 +39,7 @@ function formatDate(value: string | null) {
 export function BookingReviewCard({ booking }: { booking: BookingReview }) {
   const router = useRouter();
   const rejectDialog = useRef<HTMLDialogElement>(null);
+  const managementDialog = useRef<HTMLDialogElement>(null);
   const [availableBeds, setAvailableBeds] = useState<AvailableBed[]>([]);
   const [loadedBeds, setLoadedBeds] = useState(false);
   const [hasMoreBeds, setHasMoreBeds] = useState(false);
@@ -47,6 +49,9 @@ export function BookingReviewCard({ booking }: { booking: BookingReview }) {
   const [selectedBedId, setSelectedBedId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [managementAction, setManagementAction] = useState<"cancel" | "delete" | null>(null);
+  const allocation = booking.allocations[0];
+  const bookingStatusLabel = booking.status === "APPROVED" ? "Active" : booking.status === "FULFILLED" ? "Completed" : booking.status === "CANCELLED" || booking.status === "REJECTED" ? "Cancelled" : "Requested";
 
   async function loadBeds(page = 1) {
     setLoadingBeds(true);
@@ -174,23 +179,61 @@ export function BookingReviewCard({ booking }: { booking: BookingReview }) {
     }
   }
 
+  async function manageBooking(action: "end" | "cancel" | "delete") {
+    if (pending) return;
+    setPending(true); setError(null); setMessage(null);
+    const path = action === "end"
+      ? `/api/v1/bookings/allocations/${encodeURIComponent(allocation?.id ?? "")}/check-out`
+      : action === "cancel"
+        ? `/api/v1/bookings/${encodeURIComponent(booking.id)}/cancel`
+        : `/api/v1/bookings/${encodeURIComponent(booking.id)}`;
+    try {
+      const response = await fetch(`${apiBaseUrl}${path}`, {
+        method: action === "delete" ? "DELETE" : "PATCH", credentials: "include",
+        ...(action === "end" ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) } : {}),
+      });
+      if (response.status === 401) { router.replace("/login"); router.refresh(); return; }
+      if (response.status === 404) { setError("This booking is no longer available."); router.refresh(); return; }
+      if (response.status === 409) { setError("This booking has already changed. The list has been refreshed."); router.refresh(); return; }
+      if (!response.ok) { setError("The booking could not be updated. Try again."); return; }
+      managementDialog.current?.close();
+      setMessage(action === "end" ? "Stay ended. The room is available again." : action === "cancel" ? "Stay cancelled." : "Booking deleted.");
+      router.refresh();
+    } catch { setError("The booking service is unavailable. Try again."); }
+    finally { setPending(false); }
+  }
+
   return (
     <SurfaceCard as="article" padding="md">
-      <div className="booking-review-list__heading">
+      <details className="booking-review-details">
+      <summary className="booking-review-list__heading">
         <div>
           <p>{booking.student.organization.name}</p>
           <h2>{booking.student.firstName} {booking.student.lastName}</h2>
-          <span>{booking.student.studentNumber}</span>
         </div>
         <span className={`booking-review-status pill ${booking.status === "APPROVED" || booking.status === "FULFILLED" ? "pill--up" : booking.status === "REJECTED" || booking.status === "CANCELLED" ? "pill--down" : "pill--warn"} booking-review-status--${booking.status.toLowerCase()}`}>
-          {booking.status.toLowerCase()}
+          {bookingStatusLabel}
         </span>
-      </div>
+      </summary>
+      <div className="booking-review-details__body">
+      <p className="booking-review-student-number">Student number: {booking.student.studentNumber}</p>
       <dl>
         <div><dt>Requested stay</dt><dd>{formatDate(booking.requestedFrom)} â€“ {formatDate(booking.requestedUntil)}</dd></div>
         <div><dt>Submitted</dt><dd>{formatDate(booking.createdAt)}</dd></div>
         {booking.notes ? <div><dt>Notes</dt><dd>{booking.notes}</dd></div> : null}
       </dl>
+      {allocation ? <dl>
+        <div><dt>Room</dt><dd><Link href={`/room-availability?roomId=${encodeURIComponent(allocation.bed.room.number)}`}>{allocation.bed.room.floor.building.hostel.name} · Floor {allocation.bed.room.floor.number} · Room {allocation.bed.room.number}</Link></dd></div>
+        <div><dt>Stay</dt><dd>{allocation.status.toLowerCase()} · Started {formatDate(allocation.startsAt)}{allocation.endedAt ? ` · Ended ${formatDate(allocation.endedAt)}` : ""}</dd></div>
+      </dl> : null}
+      <p><Link href={`/students?search=${encodeURIComponent(booking.student.studentNumber)}`}>View student record</Link></p>
+      <div className="student-directory-card__actions">
+        {booking.status === "APPROVED" && allocation?.status === "ACTIVE" ? <>
+          <Button size="sm" onClick={() => manageBooking("end")} loading={pending} loadingLabel="Ending stay">End stay</Button>
+          <Button size="sm" variant="destructive" onClick={() => { setManagementAction("cancel"); managementDialog.current?.showModal(); }} disabled={pending}>Cancel stay</Button>
+        </> : null}
+        {booking.status === "FULFILLED" || booking.status === "CANCELLED" ? <Button size="sm" variant="destructive" onClick={() => { setManagementAction("delete"); managementDialog.current?.showModal(); }} disabled={pending}>Delete booking</Button> : null}
+      </div>
       {booking.status === "REQUESTED" ? (
         <div className="booking-review-actions">
           {!loadedBeds ? (
@@ -234,6 +277,16 @@ export function BookingReviewCard({ booking }: { booking: BookingReview }) {
           <Button variant="destructive" onClick={reject} loading={pending} loadingLabel="Rejecting request">Reject request</Button>
         </div>
       </dialog>
+      <dialog ref={managementDialog} className="hostel-archive-dialog" aria-labelledby={`manage-booking-title-${booking.id}`}>
+        <h2 id={`manage-booking-title-${booking.id}`}>{managementAction === "delete" ? "Delete this booking?" : "Cancel this active stay?"}</h2>
+        <p>{managementAction === "delete" ? "This removes the booking and its stay event history." : "This frees the allocated room and marks the booking cancelled."}</p>
+        <div className="student-directory-card__actions">
+          <Button variant="secondary" onClick={() => managementDialog.current?.close()} disabled={pending}>Keep booking</Button>
+          <Button variant="destructive" onClick={() => managementAction && manageBooking(managementAction)} loading={pending} loadingLabel="Updating booking">Confirm</Button>
+        </div>
+      </dialog>
+      </div>
+      </details>
     </SurfaceCard>
   );
 }

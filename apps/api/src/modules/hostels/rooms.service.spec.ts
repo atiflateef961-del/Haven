@@ -81,8 +81,8 @@ describe('RoomsService', () => {
   it('returns tenant-scoped room availability with capacity and occupancy status', async () => {
     roomFindMany.mockResolvedValue([
       { id: 'room-free', number: '101', roomType: 'Double', floor: { id: 'floor-1', number: 0, building: { id: 'building-1', name: 'North' } }, beds: [{ allocations: [] }, { allocations: [] }] },
-      { id: 'room-partial', number: '102', roomType: 'Double', floor: { id: 'floor-1', number: 0, building: { id: 'building-1', name: 'North' } }, beds: [{ allocations: [{ id: 'allocation-1' }] }, { allocations: [] }] },
-      { id: 'room-full', number: '103', roomType: 'Single', floor: { id: 'floor-2', number: 1, building: { id: 'building-1', name: 'North' } }, beds: [{ allocations: [{ id: 'allocation-2' }] }] },
+      { id: 'room-partial', number: '102', roomType: 'Double', floor: { id: 'floor-1', number: 0, building: { id: 'building-1', name: 'North' } }, beds: [{ allocations: [{ id: 'allocation-1', student: { firstName: 'Ada', lastName: 'Lovelace' } }] }, { allocations: [] }] },
+      { id: 'room-full', number: '103', roomType: 'Single', floor: { id: 'floor-2', number: 1, building: { id: 'building-1', name: 'North' } }, beds: [{ allocations: [{ id: 'allocation-2', student: { firstName: 'Grace', lastName: 'Hopper' } }] }] },
       { id: 'room-no-beds', number: '104', roomType: null, floor: { id: 'floor-2', number: 1, building: { id: 'building-1', name: 'North' } }, beds: [] },
     ]);
 

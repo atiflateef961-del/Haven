@@ -104,8 +104,8 @@ export function AuthPage({
           if (password.length < 8) setPasswordError("Use at least 8 characters.");
           else setError("Check your name, email address, and password, then try again.");
         } else if (registering && response.status === 429) setError("Too many account attempts. Wait a minute and try again.");
-        else if (registering && response.status === 503) setError("The API proxy is not configured. Set NEXT_PUBLIC_API_URL on the frontend server and restart or redeploy it.");
-        else if (registering && response.status === 502) setError("The frontend server cannot reach the API. Check that the backend is running and NEXT_PUBLIC_API_URL points to its reachable URL.");
+        else if (registering && response.status === 503) setError("The API proxy is not configured. Set API_HOST and API_PORT for the frontend server, then restart it.");
+        else if (registering && response.status === 502) setError("The frontend server cannot reach the API. Check that the backend is running and API_HOST/API_PORT point to its reachable address.");
         else if (registering && response.status === 403) setError("The API rejected this frontend origin. Set the backend WEB_ORIGIN to the exact frontend origin and restart the API.");
         else if (registering && response.status >= 500) setError(`The account service returned a server error (HTTP ${response.status}). Check the backend logs and try again.`);
         else if (registering) setError(`Account creation was rejected (HTTP ${response.status}). Check the submitted details and backend configuration.`);

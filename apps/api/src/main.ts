@@ -9,13 +9,14 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
   const config = app.get(ConfigService);
   app.useGlobalPipes(new StandardSchemaValidationPipe());
-  const webOrigin =
-    config.get<string>('WEB_ORIGIN') ?? 'http://localhost:3000';
+  const webOrigin = config.get<string>('WEB_ORIGIN') ??
+    `http://${config.getOrThrow<string>('WEB_HOST')}:${config.getOrThrow<number>('WEB_PORT')}`;
   configureHttpSecurity(
     app,
     webOrigin,
     config.get<string>('NODE_ENV') === 'production',
   );
-  await app.listen(config.getOrThrow<number>('PORT'));
+  app.enableShutdownHooks(['SIGINT', 'SIGTERM']);
+  await app.listen(config.getOrThrow<number>('API_PORT'));
 }
 await bootstrap();

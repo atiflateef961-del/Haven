@@ -17,6 +17,7 @@ export function StudentDirectoryCard({ student }: { student: Student }) {
   const router = useRouter();
   const archiveDialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<"attendance" | "edit" | "archive" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -77,6 +78,11 @@ export function StudentDirectoryCard({ student }: { student: Student }) {
       email: optional("email") || null,
       phone: optional("phone") || null,
       dateOfBirth: optional("dateOfBirth") || null,
+      gender: optional("gender") || null,
+      fatherName: optional("fatherName") || null,
+      nationalId: optional("nationalId") || null,
+      homeAddress: optional("homeAddress") || null,
+      bio: optional("bio") || null,
       educationInstitution: optional("educationInstitution") || null,
       educationProgram: optional("educationProgram") || null,
       educationYear: optional("educationYear") || null,
@@ -147,7 +153,7 @@ export function StudentDirectoryCard({ student }: { student: Student }) {
         return;
       }
       if (response.status === 409) {
-        setError("This student has an active bed allocation and cannot be archived yet.");
+        setError("The student record changed before it could be archived. Refresh and try again.");
         archiveDialog.current?.close();
         return;
       }
@@ -156,8 +162,12 @@ export function StudentDirectoryCard({ student }: { student: Student }) {
         archiveDialog.current?.close();
         return;
       }
+      const result: unknown = await response.json().catch(() => null);
+      const released = typeof result === "object" && result !== null && "releasedAllocations" in result && typeof result.releasedAllocations === "number"
+        ? result.releasedAllocations
+        : 0;
       archiveDialog.current?.close();
-      setMessage(`${student.firstName} ${student.lastName} was archived.`);
+      setMessage(`${student.firstName} ${student.lastName} was archived.${released ? ` Their active stay ended and ${released} room allocation${released === 1 ? " was" : "s were"} released.` : ""}`);
       router.refresh();
     } catch {
       setError("The student service is unavailable. Please try again.");
@@ -172,19 +182,23 @@ export function StudentDirectoryCard({ student }: { student: Student }) {
       <div className="student-directory-card__heading">
         <div>
           <p>{student.studentNumber}</p>
-          <h2>{student.firstName} {student.lastName}</h2>
+          <h2><button className="student-directory-card__name" type="button" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((value) => !value)}>{student.firstName} {student.lastName}</button></h2>
         </div>
       </div>
-      <dl>
+      {detailsOpen ? <dl>
         <div><dt>Email</dt><dd>{student.email ?? "Not provided"}</dd></div>
         <div><dt>Phone</dt><dd>{student.phone ?? "Not provided"}</dd></div>
         <div><dt>Date of birth</dt><dd>{student.dateOfBirth ? new Date(student.dateOfBirth).toLocaleDateString("en", { dateStyle: "medium", timeZone: "UTC" }) : "Not provided"}</dd></div>
         {student.gender ? <div><dt>Gender</dt><dd>{student.gender}</dd></div> : null}
+        {student.fatherName ? <div><dt>Guardian</dt><dd>{student.fatherName}</dd></div> : null}
+        {student.nationalId ? <div><dt>ID / registration no.</dt><dd>{student.nationalId}</dd></div> : null}
+        {student.homeAddress ? <div><dt>Address</dt><dd>{student.homeAddress}</dd></div> : null}
+        {student.bio ? <div><dt>Notes</dt><dd>{student.bio}</dd></div> : null}
         <div><dt>Institution</dt><dd>{student.educationInstitution ?? "Not provided"}</dd></div>
         <div><dt>Program</dt><dd>{student.educationProgram ?? "Not provided"}</dd></div>
         <div><dt>Year of study</dt><dd>{student.educationYear ?? "Not provided"}</dd></div>
         <div><dt>Status</dt><dd>{student.status[0] + student.status.slice(1).toLowerCase()}</dd></div>
-      </dl>
+      </dl> : <p className="student-directory-card__summary">{student.email ?? "No email"} · {student.phone ?? "No phone"} · {student.status[0] + student.status.slice(1).toLowerCase()}<br /><span>Click the student name to view the full profile.</span></p>}
       {error ? <p className="student-directory-card__message student-directory-card__message--error" role="alert">{error}</p> : null}
       {message ? <p className="student-directory-card__message" role="status">{message}</p> : null}
       {isDemoStudent ? <p className="demo-record-note">Demo profile · read only</p> : <div className="student-directory-card__actions">
@@ -195,10 +209,10 @@ export function StudentDirectoryCard({ student }: { student: Student }) {
           Archive
         </Button>
       </div>}
-      {!isDemoStudent ? <GuardianPanel studentId={student.id} studentName={`${student.firstName} ${student.lastName}`} /> : null}
-      {!isDemoStudent ? <DocumentPanel studentId={student.id} studentName={`${student.firstName} ${student.lastName}`} /> : null}
-      {!isDemoStudent ? <RoomHistoryPanel studentId={student.id} studentName={`${student.firstName} ${student.lastName}`} /> : null}
-      {!isDemoStudent ? <form className="student-directory-card__edit" onSubmit={submitAttendance}>
+      {!isDemoStudent && detailsOpen ? <GuardianPanel studentId={student.id} studentName={`${student.firstName} ${student.lastName}`} /> : null}
+      {!isDemoStudent && detailsOpen ? <DocumentPanel studentId={student.id} studentName={`${student.firstName} ${student.lastName}`} /> : null}
+      {!isDemoStudent && detailsOpen ? <RoomHistoryPanel studentId={student.id} studentName={`${student.firstName} ${student.lastName}`} /> : null}
+      {!isDemoStudent && detailsOpen ? <form className="student-directory-card__edit" onSubmit={submitAttendance}>
         <h3>Mark attendance</h3>
         <TextField label="Attendance date" name="attendanceDate" type="date" required />
         <label className="student-status-field" htmlFor={`attendance-status-${student.id}`}>
@@ -220,7 +234,12 @@ export function StudentDirectoryCard({ student }: { student: Student }) {
           <TextField label="Last name" name="lastName" defaultValue={student.lastName} maxLength={100} required />
           <TextField label="Email" name="email" type="email" defaultValue={student.email ?? ""} maxLength={320} />
           <TextField label="Phone" name="phone" type="tel" defaultValue={student.phone ?? ""} maxLength={32} />
+          <label className="student-status-field" htmlFor={`gender-${student.id}`}>Gender<select id={`gender-${student.id}`} className="ui-field__control ui-field__control--md" name="gender" defaultValue={student.gender ?? ""}><option value="">Not provided</option><option>Male</option><option>Female</option><option>Other</option></select></label>
           <TextField label="Date of birth" name="dateOfBirth" type="date" defaultValue={student.dateOfBirth?.slice(0, 10) ?? ""} />
+          <TextField label="Guardian name" name="fatherName" defaultValue={student.fatherName ?? ""} maxLength={160} />
+          <TextField label="ID / registration number" name="nationalId" defaultValue={student.nationalId ?? ""} maxLength={15} />
+          <TextField label="Address" name="homeAddress" defaultValue={student.homeAddress ?? ""} maxLength={500} />
+          <TextField label="Notes" name="bio" defaultValue={student.bio ?? ""} maxLength={5000} />
           <TextField label="Educational institution" name="educationInstitution" defaultValue={student.educationInstitution ?? ""} maxLength={180} />
           <TextField label="Program or course" name="educationProgram" defaultValue={student.educationProgram ?? ""} maxLength={180} />
           <TextField label="Year of study" name="educationYear" defaultValue={student.educationYear ?? ""} maxLength={40} />
@@ -239,7 +258,7 @@ export function StudentDirectoryCard({ student }: { student: Student }) {
       ) : null}
       {!isDemoStudent ? <dialog ref={archiveDialog} className="hostel-archive-dialog" aria-labelledby={`archive-student-title-${student.id}`}>
         <h2 id={`archive-student-title-${student.id}`}>Archive {student.firstName} {student.lastName}?</h2>
-        <p>The profile will leave the active directory, and its existing records will be retained. Students with active bed allocations cannot be archived.</p>
+        <p>The profile will leave the active directory and its records will be retained. Any current stay will be ended, a checkout recorded, and the room released. Future allocations will be cancelled.</p>
         <div className="student-directory-card__actions">
           <Button variant="secondary" onClick={() => archiveDialog.current?.close()} disabled={pendingAction !== null}>Cancel</Button>
           <Button variant="destructive" loading={pendingAction === "archive"} loadingLabel="Archiving student" onClick={archiveStudent} disabled={pendingAction !== null}>Archive student</Button>

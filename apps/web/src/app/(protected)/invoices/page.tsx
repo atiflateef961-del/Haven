@@ -45,7 +45,7 @@ export default async function InvoicesPage({ searchParams }: InvoicesPageProps) 
                     <div><p>{invoice.student.organization.name}</p><h2><Link href={`/invoices/${encodeURIComponent(invoice.id)}`}>{invoice.number}</Link></h2><span>{invoice.student.firstName} {invoice.student.lastName} · {invoice.student.studentNumber}</span></div>
                     <span className={`booking-review-status pill ${invoice.status === "PAID" ? "pill--up" : invoice.status === "OVERDUE" ? "pill--down" : "pill--warn"} booking-review-status--${invoice.status.toLowerCase()}`}>{invoice.status.toLowerCase().replaceAll("_", " ")}</span>
                   </div>
-                  <dl><div><dt>Total</dt><dd>{formatMoney(invoice.totalAmount, invoice.currency)}</dd></div><div><dt>Due</dt><dd>{invoice.dueAt ? new Date(invoice.dueAt).toLocaleDateString("en", { dateStyle: "medium" }) : "No due date"}</dd></div></dl>
+                  <dl><div><dt>Total</dt><dd>{formatMoney(invoice.totalAmount, invoice.currency)}</dd></div><div><dt>Due</dt><dd>{invoice.dueAt ? new Date(invoice.dueAt).toLocaleDateString("en", { dateStyle: "medium", timeZone: "UTC" }) : "No due date"}</dd></div></dl>
                 </SurfaceCard>
               </li>
             ))}

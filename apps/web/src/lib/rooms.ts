@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "./api-base-url";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -13,7 +14,7 @@ export type RoomDirectoryResult =
   | { status: "ok"; rooms: Room[] }
   | { status: "not-found" | "unavailable" };
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const apiUrl = getApiBaseUrl();
 
 function isRoom(value: unknown): value is Room {
   if (typeof value !== "object" || value === null) return false;
@@ -60,3 +61,4 @@ export async function getRooms(
     return { status: "unavailable" };
   }
 }
+

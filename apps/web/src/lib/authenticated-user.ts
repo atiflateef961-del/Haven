@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { getApiBaseUrl } from "./api-base-url";
 
 export type AuthenticatedUser = {
   id: string;
@@ -8,14 +9,16 @@ export type AuthenticatedUser = {
   lastName: string;
 };
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+function getApiUrl() {
+  return getApiBaseUrl();
+}
 
 export async function requireAuthenticatedUser(): Promise<AuthenticatedUser> {
   const cookieStore = await cookies();
   const session = cookieStore.get("hms_session")?.value;
   if (!session) redirect("/login");
 
-  const response = await fetch(`${apiUrl}/api/v1/auth/me`, {
+  const response = await fetch(`${getApiUrl()}/api/v1/auth/me`, {
     headers: { Cookie: `hms_session=${encodeURIComponent(session)}` },
     cache: "no-store",
   });

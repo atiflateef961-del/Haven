@@ -88,12 +88,12 @@ export function RevenueTrendCanvas({ points }: { points: RevenuePoint[] }) {
       </div>
       <div className="dashboard-revenue-trend__plot">
         <div className="dashboard-revenue-trend__axis" aria-hidden="true">
-          {[1, 0.75, 0.5, 0.25, 0].map((fraction) => <span key={fraction}>PKR {Math.round(maxAmount * fraction / 1000).toLocaleString()}k</span>)}
+          {[1, 0.75, 0.5, 0.25, 0].map((fraction) => <span key={fraction}>PKR {Math.round(maxAmount * fraction / 1000).toLocaleString("en-US")}k</span>)}
         </div>
         <canvas ref={canvasRef} data-points={points.length} role="img" aria-label={`Six-month revenue trend with ${points.length} monthly values`} />
       </div>
       <div className="dashboard-revenue-trend__labels" aria-hidden="true">{points.map((point) => <span key={point.label}>{point.label}</span>)}</div>
-      <p className="visually-hidden">{points.map((point) => `${point.label}: PKR ${point.amount.toLocaleString()}`).join(". ")}</p>
+      <p className="visually-hidden">{points.map((point) => `${point.label}: PKR ${point.amount.toLocaleString("en-US")}`).join(". ")}</p>
     </SurfaceCard>
   );
 }

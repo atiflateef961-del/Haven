@@ -1,20 +1,14 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+This is Haven's Next.js application in a pnpm workspace. Run it from the repository root with `corepack pnpm --filter @hms/web dev`; `WEB_PORT` controls the port (default 3000), and the shared `API_HOST`/`API_PORT` settings configure API requests.
 
 ## Getting Started
 
-First, run the development server:
+The dev launcher checks the configured port and reports the owning PID and command when occupied. It never stops an unverified process. To stop a confirmed Haven dev process automatically:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+corepack pnpm --filter @hms/web dev -- --kill
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:<WEB_PORT>` (default `http://localhost:3000`) with your browser.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

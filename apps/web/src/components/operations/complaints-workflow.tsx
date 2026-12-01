@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { StatIcon } from "@/components/ui/stat-icon";
 import { apiBaseUrl } from "@/lib/api-url.mjs";
-import type { Complaint, ComplaintStaff } from "@/lib/complaints";
+import type { Complaint, ComplaintStaff, ComplaintHostel, ComplaintStudent } from "@/lib/complaints";
 import { demoComplaints } from "@/lib/demo-data";
 
 const complaintTransitions: Record<Complaint["status"], Complaint["status"][]> = {
@@ -39,15 +39,28 @@ function isComplaintUpdate(value: unknown): value is Pick<Complaint, "id" | "tit
     typeof record.updatedAt === "string" && Number.isFinite(Date.parse(record.updatedAt));
 }
 
-export function ComplaintsWorkflow({ initialComplaints, staff, canManage, canSubmit }: {
-  initialComplaints: Complaint[]; staff: ComplaintStaff[]; canManage: boolean; canSubmit: boolean;
+export function ComplaintsWorkflow({ initialComplaints, staff, hostels, students, canManage, canSubmit }: {
+  initialComplaints: Complaint[]; staff: ComplaintStaff[]; hostels: ComplaintHostel[]; students: ComplaintStudent[]; canManage: boolean; canSubmit: boolean;
 }) {
   const router = useRouter();
   const [complaints, setComplaints] = useState(initialComplaints);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [priorityFilter, setPriorityFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [reportedAt, setReportedAt] = useState("");
   const hasDemoComplaints = complaints.some((complaint) => demoComplaints.some((demoComplaint) => demoComplaint.id === complaint.id));
+  const filteredComplaints = complaints.filter((item) => (statusFilter === "all" || item.status === statusFilter) &&
+    (priorityFilter === "all" || item.priority === priorityFilter) && (categoryFilter === "all" || item.category === categoryFilter));
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      setReportedAt(new Date().toISOString().slice(0, 10));
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   async function submitComplaint(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,15 +69,23 @@ export function ComplaintsWorkflow({ initialComplaints, staff, canManage, canSub
     const form = new FormData(formElement);
     const requestedTitle = String(form.get("title") ?? "").trim();
     const requestedDescription = String(form.get("description") ?? "").trim();
+    const studentId = String(form.get("studentId") ?? "") || undefined;
+    const hostelId = String(form.get("hostelId") ?? "") || undefined;
+    const roomId = String(form.get("roomId") ?? "") || undefined;
+    const reportedBy = String(form.get("reportedBy") ?? "").trim() || undefined;
+    const category = String(form.get("category") ?? "OTHER");
+    const priority = String(form.get("priority") ?? "MEDIUM");
+    const reportedAt = String(form.get("reportedAt") ?? "");
     setPendingAction("create"); setError(null); setMessage(null);
     try {
       const apiOrigin = apiBaseUrl;
       const response = await fetch(`${apiOrigin}/api/v1/complaints`, {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: requestedTitle, description: requestedDescription }),
+        body: JSON.stringify({ title: requestedTitle, description: requestedDescription, studentId, hostelId, roomId, reportedBy, category, priority,
+          ...(reportedAt ? { reportedAt: new Date(`${reportedAt}T12:00:00`).toISOString() } : {}) }),
       });
       if (response.status === 401) { router.replace("/login"); router.refresh(); return; }
-      if (response.status === 403 || response.status === 404) { setError("An active student profile is required to submit a complaint."); return; }
+      if (response.status === 403 || response.status === 404) { setError("Select a student or an accessible hostel for this complaint."); return; }
       if (!response.ok) { setError("The complaint could not be submitted. Check the fields and try again."); return; }
       let created: unknown;
       try {
@@ -79,8 +100,7 @@ export function ComplaintsWorkflow({ initialComplaints, staff, canManage, canSub
         router.refresh();
         return;
       }
-      setComplaints((current) => [{ ...created, assignedStaffId: null }, ...current]);
-      formElement.reset(); setMessage("Complaint submitted. Organization staff have been notified.");
+      formElement.reset(); setMessage("Complaint submitted successfully."); router.refresh();
     } catch { setError("The complaints service is unavailable. Try again."); }
     finally { setPendingAction(null); }
   }
@@ -130,23 +150,29 @@ export function ComplaintsWorkflow({ initialComplaints, staff, canManage, canSub
 
   return <>
     {canSubmit ? <form className="operations-form" onSubmit={submitComplaint}>
-      <h2>Submit a complaint</h2>
+      <h2>Add a complaint</h2>
       <label>Title<input className="ui-field__control ui-field__control--md" name="title" maxLength={180} required /></label>
+      <label>Category<select className="ui-field__control ui-field__control--md" name="category" defaultValue="OTHER" required>{[["ROOM","Room"],["MESS_FOOD","Mess/Food"],["CLEANLINESS","Cleanliness"],["STAFF_BEHAVIOR","Staff behavior"],["INTERNET","Internet"],["WATER","Water"],["OTHER","Other"]].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+      <label>Priority<select className="ui-field__control ui-field__control--md" name="priority" defaultValue="MEDIUM">{["LOW","MEDIUM","HIGH","URGENT"].map((value) => <option key={value}>{value}</option>)}</select></label>
       <label>Description<textarea className="ui-field__control ui-field__control--md" name="description" maxLength={4000} required rows={4} /></label>
+      {canManage ? <>
+        <label>Raised by student<select className="ui-field__control ui-field__control--md" name="studentId" defaultValue=""><option value="">Free text / other reporter</option>{students.map((student) => <option key={student.id} value={student.id}>{student.firstName} {student.lastName} · {student.studentNumber}</option>)}</select></label>
+        <label>Reporter name<input className="ui-field__control ui-field__control--md" name="reportedBy" maxLength={180} /></label>
+        <label>Hostel<select className="ui-field__control ui-field__control--md" name="hostelId" defaultValue=""><option value="">Select hostel</option>{hostels.map((hostel) => <option key={hostel.id} value={hostel.id}>{hostel.name}</option>)}</select></label>
+        <label>Room<select className="ui-field__control ui-field__control--md" name="roomId" defaultValue=""><option value="">No specific room</option>{hostels.flatMap((hostel) => hostel.buildings.flatMap((building) => building.floors.flatMap((floor) => floor.rooms.map((room) => <option key={room.id} value={room.id}>{hostel.name} · Floor {floor.number} · Room {room.number}</option>))))}</select></label>
+      </> : null}
+      <label>Date reported<input className="ui-field__control ui-field__control--md" name="reportedAt" type="date" value={reportedAt} onChange={(event) => setReportedAt(event.currentTarget.value)} /></label>
       <Button type="submit" loading={pendingAction === "create"} loadingLabel="Submitting complaint" disabled={pendingAction !== null}>Submit complaint</Button>
     </form> : null}
     {error ? <p role="alert">{error}</p> : null}{message ? <p role="status">{message}</p> : null}
-    {hasDemoComplaints ? <dl className="demo-operation-kpis" aria-label="Demo complaint totals">
-      <div><StatIcon name="complaint-total" /><dt>Total</dt><dd>{complaints.length}</dd></div>
-      <div><StatIcon name="complaint-open" /><dt>Open</dt><dd>{complaints.filter((item) => item.status === "OPEN").length}</dd></div>
-      <div><StatIcon name="complaint-progress" /><dt>In progress</dt><dd>{complaints.filter((item) => item.status === "IN_PROGRESS").length}</dd></div>
-      <div><StatIcon name="complaint-resolved" /><dt>Resolved or closed</dt><dd>{complaints.filter((item) => item.status === "RESOLVED" || item.status === "CLOSED").length}</dd></div>
-    </dl> : null}
+    <dl className="demo-operation-kpis" aria-label="Complaint totals"><div><StatIcon name="complaint-total" /><dt>Open</dt><dd>{complaints.filter((item) => item.status === "OPEN").length}</dd></div><div><StatIcon name="complaint-progress" /><dt>In progress</dt><dd>{complaints.filter((item) => item.status === "IN_PROGRESS").length}</dd></div><div><StatIcon name="complaint-resolved" /><dt>Resolved</dt><dd>{complaints.filter((item) => item.status === "RESOLVED").length}</dd></div></dl>
+    <form className="operations-filter-form" onSubmit={(event) => event.preventDefault()}><label>Status<select className="ui-field__control ui-field__control--md" value={statusFilter} onChange={(event) => setStatusFilter(event.currentTarget.value)}><option value="all">All statuses</option>{Object.entries(complaintStatusLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label><label>Priority<select className="ui-field__control ui-field__control--md" value={priorityFilter} onChange={(event) => setPriorityFilter(event.currentTarget.value)}><option value="all">All priorities</option>{["LOW","MEDIUM","HIGH","URGENT"].map((value) => <option key={value}>{value}</option>)}</select></label><label>Category<select className="ui-field__control ui-field__control--md" value={categoryFilter} onChange={(event) => setCategoryFilter(event.currentTarget.value)}><option value="all">All categories</option>{["ROOM","MESS_FOOD","CLEANLINESS","STAFF_BEHAVIOR","INTERNET","WATER","OTHER"].map((value) => <option key={value}>{value}</option>)}</select></label></form>
     <h2>{hasDemoComplaints ? "Demo complaints · read only" : canManage ? "Organization complaints" : "Your complaints"}</h2>
-    {complaints.length === 0 ? <p>No complaints are recorded.</p> : <ul className="operations-record-list">
-      {complaints.map((complaint) => <li key={complaint.id}>
-        <div><h3>{complaint.title}</h3><p>{complaint.description}</p><p>Status: <span className={`pill ${complaint.status === "OPEN" ? "pill--warn" : complaint.status === "IN_PROGRESS" ? "pill--neutral" : "pill--up"}`}>{complaintStatusLabels[complaint.status]}</span></p>
+    {complaints.length === 0 ? <p>No complaints are recorded. Add a complaint to get started.</p> : filteredComplaints.length === 0 ? <p>No complaints match these filters.</p> : <ul className="operations-record-list">
+      {filteredComplaints.map((complaint) => <li key={complaint.id}>
+        <div><h3>{complaint.title}</h3><p>{complaint.description}</p><p><span className={`pill ${complaint.status === "OPEN" ? "pill--warn" : complaint.status === "IN_PROGRESS" ? "pill--neutral" : "pill--up"}`}>{complaintStatusLabels[complaint.status]}</span> · {complaint.category.replaceAll("_", " ")} · {complaint.priority}</p>
           {complaint.student ? <p>Student: {complaint.student.firstName} {complaint.student.lastName} ({complaint.student.studentNumber})</p> : null}</div>
+          {complaint.reportedBy ? <p>Raised by: {complaint.reportedBy}</p> : null}{complaint.hostel ? <p>{complaint.hostel.name}{complaint.room ? ` · Floor ${complaint.room.floor.number} · Room ${complaint.room.number}` : ""}</p> : null}
         {canManage ? <form className="operations-inline-form" onSubmit={(event) => updateComplaint(event, complaint)}>
           <label>Status<select className="ui-field__control ui-field__control--md" name="status" defaultValue={complaint.status} disabled={pendingAction !== null}>
             {complaintTransitions[complaint.status].map((status) => <option value={status} key={status}>{complaintStatusLabels[status]}</option>)}

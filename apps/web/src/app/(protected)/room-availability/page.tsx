@@ -3,8 +3,9 @@ import { SurfaceCard } from "@/components/ui/surface-card";
 import { PageHeading } from "@/components/ui/page-heading";
 import { getHostelDirectory } from "@/lib/hostels";
 import { getRoomAvailability } from "@/lib/room-availability";
-import { StatIcon } from "@/components/ui/stat-icon";
 import { DEMO_MODE, demoAvailableRooms, demoBeds, demoHostels } from "@/lib/demo-data";
+import { getStudents } from "@/lib/students";
+import { RoomAllocationActions } from "@/components/room-availability/room-allocation-actions";
 
 function floorName(number: number) {
   return number === 0 ? "Ground floor" : number < 0 ? `Basement ${Math.abs(number)}` : `Floor ${number}`;
@@ -15,7 +16,8 @@ export default async function RoomAvailabilityPage({ searchParams }: {
 }) {
   const query = await searchParams;
   const apiDirectory = await getHostelDirectory();
-  const directory = DEMO_MODE && apiDirectory.status === "ok" && apiDirectory.hostels.length === 0
+  const usingDemoHostels = DEMO_MODE && apiDirectory.status === "ok" && apiDirectory.hostels.length === 0;
+  const directory = usingDemoHostels
     ? { ...apiDirectory, hostels: demoHostels }
     : apiDirectory;
   const requested = directory.status === "ok" ? directory.hostels.find((hostel) => hostel.id === query.hostelId) : undefined;
@@ -23,12 +25,14 @@ export default async function RoomAvailabilityPage({ searchParams }: {
     ? query.hostelId === undefined ? directory.hostels[0] : requested
     : undefined;
   const invalidHostelSelection = directory.status === "ok" && query.hostelId !== undefined && !requested;
-  const demoHostelIndex = hostel ? demoHostels.findIndex((item) => item.id === hostel.id) : -1;
+  const demoHostelIndex = usingDemoHostels && hostel ? demoHostels.findIndex((item) => item.id === hostel.id) : -1;
   const demoRoomView = DEMO_MODE && demoHostelIndex >= 0;
   const apiRooms = hostel && !demoRoomView ? await getRoomAvailability(hostel.id) : null;
   const result = demoRoomView
     ? { status: "ok" as const, rooms: demoAvailableRooms.slice(demoHostelIndex * 15, (demoHostelIndex + 1) * 15) }
     : apiRooms;
+  const studentResult = hostel && !demoRoomView ? await getStudents(1) : null;
+  const students = studentResult?.status === "ok" ? studentResult.students : [];
   const demoBedCells = demoRoomView ? demoBeds.slice(demoHostelIndex * 60, (demoHostelIndex + 1) * 60) : [];
   const rooms = result?.status === "ok" ? result.rooms.filter((room) =>
     (!query.building || room.floor.building.id === query.building) &&
@@ -37,6 +41,11 @@ export default async function RoomAvailabilityPage({ searchParams }: {
   ) : [];
   const buildings = result?.status === "ok" ? [...new Map(result.rooms.map((room) => [room.floor.building.id, room.floor.building])).values()] : [];
   const floors = result?.status === "ok" ? [...new Set(result.rooms.filter((room) => !query.building || room.floor.building.id === query.building).map((room) => room.floor.number))].sort((a, b) => a - b) : [];
+  const roomTotals = rooms.reduce((totals, room) => ({
+    beds: totals.beds + room.capacity,
+    available: totals.available + room.freeBeds,
+    occupied: totals.occupied + room.occupiedBeds,
+  }), { beds: 0, available: 0, occupied: 0 });
 
   return (
     <main className="page-content hostel-directory-page" data-demo-data={demoRoomView ? "true" : undefined}>
@@ -70,17 +79,12 @@ export default async function RoomAvailabilityPage({ searchParams }: {
       {hostel && result?.status === "unavailable" ? <SurfaceCard className="dashboard-message" padding="md" role="alert">Room availability could not be loaded. Refresh to try again.</SurfaceCard> : null}
       {hostel && result?.status === "ok" ? (
         <>
-          {demoRoomView ? <SurfaceCard className="demo-room-panel" padding="md" aria-label="Demo bed availability">
-            <dl className="demo-room-grid__kpis">
-              <div><StatIcon name="bed" /><dt>Active beds</dt><dd>{demoBedCells.length}</dd></div>
-              <div><StatIcon name="occupied-bed" /><dt>Occupied</dt><dd>{demoBedCells.filter((bed) => bed.isOccupied).length}</dd></div>
-              <div><StatIcon name="available-bed" /><dt>Available</dt><dd>{demoBedCells.filter((bed) => !bed.isOccupied).length}</dd></div>
-            </dl>
-            <ul className="demo-room-grid" aria-label="Bed availability grid">
-              {demoBedCells.map((bed) => <li key={bed.id} data-status={bed.isOccupied ? "occupied" : "available"} aria-label={`${bed.label}: ${bed.isOccupied ? "occupied" : "available"}`}>{bed.label}</li>)}
-            </ul>
-            <div className="demo-room-grid__legend"><span>Occupied</span><span>Available</span></div>
-          </SurfaceCard> : null}
+          <dl className="room-availability-summary" aria-label="Room and bed totals">
+            <div><dt>Rooms</dt><dd>{rooms.length}</dd></div>
+            <div><dt>Beds</dt><dd>{roomTotals.beds}</dd></div>
+            <div data-status="available"><dt>Available</dt><dd>{roomTotals.available}</dd></div>
+            <div data-status="occupied"><dt>Occupied</dt><dd>{roomTotals.occupied}</dd></div>
+          </dl>
           <form className="building-create-form room-availability-filters" action="/room-availability">
             <input type="hidden" name="hostelId" value={hostel.id} />
             <label className="ui-field"><span className="ui-field__label">Building</span><select className="ui-field__control ui-field__control--md" name="building" defaultValue={query.building ?? ""}><option value="">All buildings</option>{buildings.map((building) => <option value={building.id} key={building.id}>{building.name}</option>)}</select></label>
@@ -90,14 +94,29 @@ export default async function RoomAvailabilityPage({ searchParams }: {
           </form>
           {rooms.length === 0 ? <SurfaceCard className="dashboard-message" padding="md" role="status">No rooms match these filters yet.</SurfaceCard> : (
             <ul className="hostel-directory-grid" aria-label="Room availability">
-              {rooms.map((room) => <li key={room.id}><SurfaceCard className="room-directory-card" padding="md">
-                <h2><Link href={`/hostels/${encodeURIComponent(hostel.id)}/buildings/${encodeURIComponent(room.floor.building.id)}/floors/${encodeURIComponent(room.floor.id)}/rooms`}>Room {room.number}</Link></h2>
-                <p>{room.floor.building.name} · {floorName(room.floor.number)}{room.roomType ? ` · ${room.roomType}` : ""}</p>
-                <p>{room.occupiedBeds} occupied · {room.freeBeds} free · capacity {room.capacity}</p>
-                <strong>{room.status}</strong>
-              </SurfaceCard></li>)}
+              {rooms.map((room) => {
+                const beds = demoRoomView
+                  ? demoBedCells.filter((bed) => bed.roomId === room.id).map((bed) => ({ id: bed.id, label: bed.label, occupied: bed.isOccupied, occupantName: null as string | null }))
+                  : (room.beds ?? []).map((bed) => ({ id: bed.id, label: bed.label, occupied: bed.allocationId !== null, occupantName: bed.occupantName }));
+                return <li key={room.id}><SurfaceCard className="room-directory-card" padding="md">
+                <div className="room-directory-card__heading">
+                  <h2><Link href={`/hostels/${encodeURIComponent(hostel.id)}/buildings/${encodeURIComponent(room.floor.building.id)}/floors/${encodeURIComponent(room.floor.id)}/rooms`}>Room {room.number}</Link></h2>
+                  <span className="room-availability-status" data-status={room.status === "Free" ? "available" : room.status === "Full" ? "occupied" : "neutral"}>{room.status}</span>
+                </div>
+                <p className="room-directory-card__meta">{room.floor.building.name} · {floorName(room.floor.number)}{room.roomType ? ` · ${room.roomType}` : ""}</p>
+                <p className="room-directory-card__description">{room.freeBeds} of {room.capacity} beds available</p>
+                <ul className="room-bed-map" aria-label={`Beds in room ${room.number}`}>
+                  {beds.map((bed) => <li key={bed.id} data-status={bed.occupied ? "occupied" : "available"} title={bed.occupantName ? `Bed ${bed.label}: ${bed.occupantName}` : `Bed ${bed.label}: ${bed.occupied ? "Occupied" : "Available"}`} aria-label={`Bed ${bed.label}: ${bed.occupied ? "Occupied" : "Available"}`}>{bed.label}</li>)}
+                </ul>
+                {!demoRoomView ? <RoomAllocationActions beds={room.beds ?? []} students={students} /> : null}
+              </SurfaceCard></li>;
+              })}
             </ul>
           )}
+          <SurfaceCard as="section" className="room-availability-legend" padding="md" aria-label="Bed status legend">
+            <h2>Legend</h2>
+            <ul><li data-status="available">Available</li><li data-status="occupied">Occupied</li></ul>
+          </SurfaceCard>
         </>
       ) : null}
     </main>

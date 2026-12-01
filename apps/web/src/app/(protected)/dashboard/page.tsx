@@ -43,9 +43,9 @@ function MetricSparkline({ values, label, goodWhen = "up" }: { values: number[];
 }
 
 function formatDate(value: string, withTime = false) {
-  return new Intl.DateTimeFormat(undefined, withTime
-    ? { dateStyle: "medium", timeStyle: "short" }
-    : { dateStyle: "medium" }).format(new Date(value));
+  return new Intl.DateTimeFormat("en", withTime
+    ? { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }
+    : { dateStyle: "medium", timeZone: "UTC" }).format(new Date(value));
 }
 
 function DashboardNotificationsPanel({
@@ -111,7 +111,6 @@ function OrganizationDashboard({
     { key: "students", label: "Students", icon: "graduation-cap", value: totals.students, href: "/students", trend: demoMetricTrends.students, goodWhen: "up" },
     { key: "revenue", label: "Monthly collections", icon: "wallet", value: Number(organizations[0]?.collectedLast30Days ?? 0), href: "/invoices", trend: demoMetricTrends.revenue, goodWhen: "up", money: true },
   ] : [
-    { key: "organizations", label: "Organizations", icon: "organization", value: organizations.length, href: "/dashboard#organizations" },
     { key: "hostels", label: "Hostels", icon: "hostel", value: totals.hostels, href: "/hostels" },
     { key: "buildings", label: "Buildings", icon: "building", value: totals.buildings, href: "/hostels" },
     { key: "rooms", label: "Rooms", icon: "room", value: totals.rooms, href: "/room-availability" },
@@ -145,7 +144,7 @@ function OrganizationDashboard({
 
   return (
     <>
-      <div id="organizations" className="dashboard-stats" role="list" aria-label="Workspace summary">
+      <div className="dashboard-stats" role="list" aria-label="Workspace summary">
         {metrics.map((metric) => (
           <SurfaceCard as="div" role="listitem" className="dashboard-stat" padding="md" key={metric.key}>
             <Link className="dashboard-stat__link" href={metric.href} aria-label={`View ${metric.label.toLowerCase()} records`}>
@@ -173,15 +172,15 @@ function OrganizationDashboard({
             <dl className="dashboard-occupancy-totals">
               <div>
                 <dt><span className="dashboard-legend-dot dashboard-legend-dot--occupied" />Occupied beds</dt>
-                <dd>{totals.occupiedBeds.toLocaleString()}</dd>
+                <dd>{totals.occupiedBeds.toLocaleString("en-US")}</dd>
               </div>
               <div>
                 <dt><span className="dashboard-legend-dot" />Available beds</dt>
-                <dd>{totals.availableBeds.toLocaleString()}</dd>
+                <dd>{totals.availableBeds.toLocaleString("en-US")}</dd>
               </div>
               <div>
                 <dt>Total active capacity</dt>
-                <dd>{totals.beds.toLocaleString()}</dd>
+                <dd>{totals.beds.toLocaleString("en-US")}</dd>
               </div>
             </dl>
           </div>
@@ -215,14 +214,12 @@ function OrganizationDashboard({
                         <strong><Link href={`/hostels/${encodeURIComponent(hostel.hostelId)}/buildings`}>{hostel.hostelName}</Link></strong>
                         {organizations.length > 1 ? <small>{hostel.organizationName}</small> : null}
                       </td>
-                      <td>{hostel.occupiedBeds.toLocaleString()} / {hostel.beds.toLocaleString()}</td>
+                      <td>{hostel.occupiedBeds.toLocaleString("en-US")} / {hostel.beds.toLocaleString("en-US")}</td>
                       <td>
                         <div className="dashboard-hostel-table__occupancy">
                           <span>{hostel.occupancyRate === null ? "N/A" : `${Math.round(hostel.occupancyRate)}%`}</span>
                           {hostel.beds > 0 ? (
-                            <span className="dashboard-hostel-table__track" aria-hidden="true">
-                              <span style={{ width: `${hostel.occupancyRate ?? 0}%` }} />
-                            </span>
+                            <progress className="dashboard-hostel-table__track" max={100} value={hostel.occupancyRate ?? 0} aria-label={`${Math.round(hostel.occupancyRate ?? 0)}% occupancy`} />
                           ) : null}
                         </div>
                       </td>
@@ -358,7 +355,7 @@ export default async function DashboardPage() {
       <header className="page-heading">
         <p className="auth-eyebrow">YOUR WORKSPACE</p>
         <h1>Overview</h1>
-        <p className="dashboard-intro">A live view of your hostels, students, and operations across your assigned organizations.</p>
+        <p className="dashboard-intro">A live view of your hostels, students, and daily operations.</p>
       </header>
 
       {result.status === "forbidden" ? (
@@ -373,7 +370,7 @@ export default async function DashboardPage() {
       ) : null}
       {result.status === "ok" && organizations.length === 0 ? (
         <SurfaceCard className="dashboard-message" padding="md" role="status">
-          No active organization data is available in your assigned dashboard scope.
+          No active workspace data is available yet.
         </SurfaceCard>
       ) : null}
       {result.status === "ok" && organizations.length > 0

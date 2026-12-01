@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "./api-base-url";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -9,10 +10,11 @@ export type AvailableRoom = {
   occupiedBeds: number;
   freeBeds: number;
   status: "No beds" | "Free" | "Partly occupied" | "Full";
+  beds?: { id: string; label: string; allocationId: string | null; occupantName: string | null }[];
   floor: { id: string; number: number; building: { id: string; name: string } };
 };
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const apiUrl = getApiBaseUrl();
 
 export async function getRoomAvailability(hostelId: string) {
   const session = (await cookies()).get("hms_session")?.value;
@@ -45,6 +47,7 @@ function isAvailableRoom(value: unknown): value is AvailableRoom {
   const capacity = room.capacity;
   const occupiedBeds = room.occupiedBeds;
   const freeBeds = room.freeBeds;
+  const beds = room.beds;
   if (
     typeof room.id !== "string" || typeof room.number !== "string" ||
     (room.roomType !== null && typeof room.roomType !== "string") ||
@@ -52,6 +55,13 @@ function isAvailableRoom(value: unknown): value is AvailableRoom {
     typeof occupiedBeds !== "number" || !Number.isInteger(occupiedBeds) || occupiedBeds < 0 ||
     typeof freeBeds !== "number" || !Number.isInteger(freeBeds) || freeBeds < 0 ||
     occupiedBeds + freeBeds !== capacity ||
+    !Array.isArray(beds) || beds.length !== capacity || !beds.every((bed: unknown) => {
+      if (typeof bed !== "object" || bed === null) return false;
+      const item = bed as Record<string, unknown>;
+      return typeof item.id === "string" && typeof item.label === "string" &&
+        (item.allocationId === null || typeof item.allocationId === "string") &&
+        (item.occupantName === null || typeof item.occupantName === "string");
+    }) ||
     typeof floor?.id !== "string" || typeof floor.number !== "number" || !Number.isInteger(floor.number) ||
     typeof building?.id !== "string" || typeof building.name !== "string"
   ) return false;
@@ -65,3 +75,4 @@ function isAvailableRoom(value: unknown): value is AvailableRoom {
         : "Partly occupied";
   return room.status === expectedStatus;
 }
+

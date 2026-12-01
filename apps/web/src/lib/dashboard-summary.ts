@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "./api-base-url";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -57,7 +58,7 @@ export type DashboardNotificationsResult =
   | { status: "ok"; notifications: DashboardNotification[]; emailFailures: DashboardEmailFailure[] }
   | { status: "unavailable" };
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const apiUrl = getApiBaseUrl();
 
 function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
@@ -227,3 +228,4 @@ export async function getDashboardNotifications(): Promise<DashboardNotification
     return { status: "unavailable" };
   }
 }
+

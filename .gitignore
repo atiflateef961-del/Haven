@@ -4,6 +4,7 @@ node_modules/
 
 # Builds and generated output
 .next/
+.next-*/
 dist/
 build/
 apps/api/generated/prisma/
@@ -22,5 +23,6 @@ npm-debug.log*
 pnpm-debug.log*
 .DS_Store
 Thumbs.db
+.task-temp/
 .idea/
 .vscode/

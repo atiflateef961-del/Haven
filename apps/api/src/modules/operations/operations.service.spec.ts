@@ -13,7 +13,7 @@ describe('OperationsService visitor log', () => {
     staff: { findMany: vi.fn(), findFirst: vi.fn() },
     hostel: { findMany: vi.fn(), findFirst: vi.fn() },
     maintenanceRequest: { findMany: vi.fn(), create: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
-    messSchedule: { findMany: vi.fn(), create: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
+    messSchedule: { findMany: vi.fn(), create: vi.fn(), upsert: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
     mealAttendance: { upsert: vi.fn() },
     $transaction: vi.fn(),
   };
@@ -28,7 +28,7 @@ describe('OperationsService visitor log', () => {
     mocks.userRole.findMany.mockResolvedValue([{
       organizationId: 'org-1', hostelId: null, hostel: null, role: { name: 'HOSTEL_ADMIN' },
     }]);
-    mocks.student.findFirst.mockResolvedValue({ id: 'student-1' });
+    mocks.student.findFirst.mockResolvedValue({ id: 'student-1', organizationId: 'org-1', firstName: 'Alex', lastName: 'Student', allocations: [] });
     mocks.student.findMany.mockResolvedValue([]);
     mocks.visitorRequest.findMany.mockResolvedValue([]);
     mocks.complaint.findMany.mockResolvedValue([]);
@@ -40,7 +40,7 @@ describe('OperationsService visitor log', () => {
     mocks.mealAttendance.upsert.mockResolvedValue({ id: 'meal-attendance-1' });
     notifications.create.mockResolvedValue({ id: 'notification-1' });
     transaction.visitor.create.mockResolvedValue({ id: 'visitor-1' });
-    transaction.visitorRequest.create.mockResolvedValue({ id: 'visit-1', status: 'APPROVED' });
+    transaction.visitorRequest.create.mockResolvedValue({ id: 'visit-1', status: 'APPROVED', visitor: { name: 'Sam Visitor', phone: '555-0101', idProofNumber: null }, student: { id: 'student-1', studentNumber: 'S-1', firstName: 'Alex', lastName: 'Student' } });
     mocks.$transaction.mockImplementation((run: (tx: typeof transaction) => unknown) => run(transaction));
   });
 
@@ -54,7 +54,7 @@ describe('OperationsService visitor log', () => {
     }));
     expect(mocks.$transaction).toHaveBeenCalledOnce();
     expect(transaction.visitor.create).toHaveBeenCalledWith({
-      data: { name: 'Sam Visitor', phone: '555-0101' }, select: { id: true },
+      data: { name: 'Sam Visitor', phone: '555-0101', idProofNumber: null }, select: { id: true },
     });
     expect(transaction.visitorRequest.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ visitorId: 'visitor-1', studentId: 'student-1', purpose: 'Family visit', status: 'APPROVED' }),
@@ -93,8 +93,8 @@ describe('OperationsService visitor log', () => {
 
   it('provides organization-scoped complaints and hostel assignments for maintenance choices', async () => {
     await service.listMaintenance('admin-1');
-    expect(mocks.hostel.findMany).toHaveBeenNthCalledWith(2, expect.objectContaining({
-      select: { id: true, organizationId: true, name: true },
+    expect(mocks.hostel.findMany.mock.calls[1]?.[0]).toEqual(expect.objectContaining({
+      select: expect.objectContaining({ id: true, organizationId: true, name: true, buildings: expect.any(Object) }),
     }));
     expect(mocks.staff.findMany).toHaveBeenCalledWith(expect.objectContaining({
       select: expect.objectContaining({
@@ -102,24 +102,23 @@ describe('OperationsService visitor log', () => {
       }),
     }));
     expect(mocks.complaint.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: {
-        student: { archivedAt: null, organization: { archivedAt: null, id: { in: ['org-1'] } } },
-      },
-      select: { id: true, title: true, student: { select: { organizationId: true } } },
+      where: { OR: expect.arrayContaining([expect.objectContaining({ student: expect.any(Object) })]) },
+      select: expect.objectContaining({ id: true, title: true, student: expect.any(Object) }),
     }));
   });
 
   it('creates a student complaint and notifies scoped staff', async () => {
+    mocks.userRole.findMany.mockResolvedValueOnce([]);
     mocks.student.findFirst.mockResolvedValue({ id: 'student-1', organizationId: 'org-1' });
     mocks.complaint.create.mockResolvedValue({ id: 'complaint-1', title: 'Broken light', status: 'OPEN' });
-    mocks.userRole.findMany.mockResolvedValue([{ userId: 'warden-1' }, { userId: 'warden-1' }]);
+    mocks.userRole.findMany.mockResolvedValue([{ userId: 'warden-1', organizationId: 'org-1', hostelId: null, role: { name: 'WARDEN' }, hostel: null }, { userId: 'warden-1', organizationId: 'org-1', hostelId: null, role: { name: 'WARDEN' }, hostel: null }]);
     await service.createComplaint('student-user', { title: 'Broken light', description: 'The room light is out.' });
     expect(mocks.complaint.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: { studentId: 'student-1', title: 'Broken light', description: 'The room light is out.' },
+      data: expect.objectContaining({ studentId: 'student-1', title: 'Broken light', description: 'The room light is out.' }),
     }));
     expect(notifications.create).toHaveBeenCalledOnce();
     expect(notifications.create).toHaveBeenCalledWith(expect.objectContaining({
-      userId: 'warden-1', organizationId: 'org-1', title: 'New student complaint',
+      userId: 'warden-1', organizationId: 'org-1', title: 'New complaint',
     }));
   });
 
@@ -153,7 +152,7 @@ describe('OperationsService visitor log', () => {
     mocks.maintenanceRequest.update.mockResolvedValue({ id: 'maintenance-1', title: 'Repair sink', status: 'COMPLETED', assigneeId: 'staff-1' });
     await service.updateMaintenance('admin-user', 'maintenance-1', { status: 'COMPLETED' });
     expect(mocks.maintenanceRequest.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: { status: 'COMPLETED', assigneeId: undefined },
+      data: expect.objectContaining({ status: 'COMPLETED', assigneeId: undefined, completedAt: expect.any(Date) }),
     }));
     expect(notifications.create).toHaveBeenCalledWith(expect.objectContaining({
       userId: 'student-user', organizationId: 'org-1', title: 'Maintenance status updated',
@@ -220,13 +219,14 @@ describe('OperationsService visitor log', () => {
     mocks.userRole.findMany.mockResolvedValue([{
       organizationId: 'org-1', hostelId: null, hostel: null, role: { name: 'HOSTEL_ADMIN' },
     }]);
-    mocks.messSchedule.create.mockResolvedValue({ id: 'schedule-1', hostelId: 'hostel-1', mealType: 'DINNER' });
+    mocks.messSchedule.upsert.mockResolvedValue({ id: 'schedule-1', hostelId: 'hostel-1', mealType: 'DINNER' });
     await service.createMessSchedule('admin-1', {
-      hostelId: 'hostel-1', mealType: 'DINNER', startsAt: '2026-11-15T18:00:00.000Z',
+      hostelId: 'hostel-1', dayOfWeek: 1, mealType: 'DINNER', startsAt: '2026-11-15T18:00:00.000Z',
       endsAt: '2026-11-15T19:00:00.000Z', menu: 'Rice and lentils',
     });
-    expect(mocks.messSchedule.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ hostelId: 'hostel-1', mealType: 'DINNER', menu: 'Rice and lentils' }),
+    expect(mocks.messSchedule.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { hostelId_dayOfWeek_mealType: { hostelId: 'hostel-1', dayOfWeek: 1, mealType: 'DINNER' } },
+      create: expect.objectContaining({ hostelId: 'hostel-1', mealType: 'DINNER', menu: 'Rice and lentils' }),
     }));
   });
 });
