@@ -1,32 +1,35 @@
-ï»¿# UI Plan â€” Warm Neumorphic Dashboard
+# UI Plan — Light and Dark Neumorphic Dashboard
 
-## Framework and development workflow
+## Detected stack and commands
 
-- **Framework:** Next.js 16.4.6 App Router, React 19.3, TypeScript.
-- **Styling:** repository CSS in `apps/web/src/app/globals.css` and `haven-light.css`; no component styling framework is used for this dashboard.
-- **Dev command:** `corepack pnpm --filter @hms/web dev` (the workspace predev port guard runs as part of the script). The README's API command starts the separate backend and is not the dashboard server.
-- **Baseline status:** localhost port 3000 was not listening during Stage 0. The current screenshot supplied by the user is the comparison baseline. A signed-in browser session is needed to capture the protected dashboard locally; no test credentials will be invented.
+- Framework: Next.js 16.4.6 App Router, React 19.3, TypeScript.
+- Styling: imported CSS files in `apps/web/src/app`; no component styling framework is used for this workspace.
+- Web dev command: `corepack pnpm --filter @hms/web dev` (the README selection for `@hms/api` starts the backend, not the UI).
+- Verification: `corepack pnpm --filter @hms/web lint`, `typecheck`, `test`, and `build`.
+- The running local `/dashboard` currently responds with a 307 redirect to `/login`. The repository dev command cannot restart port 3000 because it stays occupied. No authenticated browser session is available; screenshots and interactions on the protected dashboard may remain blocked.
 
-## Ordered implementation map
+## Build sequence and file map
 
-The requested one-step-at-a-time order will be followed. Each step will run `git status --short` and `git diff --stat` before moving on, and will be committed as `ui(step N): ...` when repository permissions allow.
+The light theme already has most target components. Changes will be made in the brief's order, with a `git status --short` and `git diff --stat` after each step. Each implementation step is intended to be committed as `ui(step N): ...`; existing pending changes from the immediately preceding logo/sidebar fix will be folded into the relevant shell/sidebar step.
 
-1. **Tokens â€” `apps/web/src/app/tokens.css` and `apps/web/src/app/layout.tsx`:** define the exact warm palette, raised/inset/CTA shadow tokens, type scale, radii, and light source under the light theme; import the token file without altering dark-theme values.
-2. **App shell â€” `apps/web/src/app/dashboard-neomorphism.css` and `layout.tsx`:** establish the dashboard-only canvas, sizing, spacing, and 900/1024/640 responsive breakpoints; preserve all other routes and dark mode.
-3. **Sidebar â€” `apps/web/src/components/navigation/protected-workspace-shell.tsx`, `workspace-navigation.tsx`, and dashboard stylesheet:** add presentational account footer and align the existing navigation order/active state. Keep existing pathname-driven navigation, theme control, account menu, and logout action intact.
-4. **Top bar â€” protected shell markup and dashboard stylesheet:** add the visual search field and compact existing theme/avatar/logout controls. Search will remain a focusable presentation control unless an existing global-search behavior is found; no new data fetching is planned.
-5. **Hero â€” dashboard page markup, a small dashboard action/view component, and stylesheet:** move the eyebrow/title/subtitle onto the canvas; connect New booking to the existing `/bookings` page and the view switch to a local presentational state.
-6. **Stat grid and occupancy well â€” dashboard page markup and stylesheet:** preserve live values from `getDashboardSummary`, arrange the seven non-revenue metric cells and a live occupancy cell, and keep demo/live values bound to their existing source. Do not add the mockup's example counts.
-7. **Bottom panels â€” dashboard markup and stylesheet:** add availability tracks calculated from existing totals and quick-action links to the existing bookings, students, and complaints flows.
-8. **Press states â€” dashboard stylesheet:** apply 150ms raise/inset feedback to interactive tiles, chips, buttons, and the active navigation pill; retain the active route state.
+1. **Tokens:** `apps/web/src/app/tokens.css` — add exact dark custom properties, preserving the current light tokens and the same shadow geometry in both themes.
+2. **App shell:** `apps/web/src/app/workspace-shell.css` and, only as needed for dark overrides, `apps/web/src/app/dashboard-dark-compat.css` — match target canvas, main-column spacing, 64px header, and responsive shell. Keep the existing light shell and avoid changing other routes.
+3. **Sidebar:** `apps/web/src/app/workspace-sidebar.css`, `apps/web/src/app/dashboard-dark-compat.css`, `apps/web/src/components/navigation/protected-workspace-shell.tsx` — make dark brand/nav/footer match target; keep route-driven active state, existing account menu, and logout wiring. Apply target 264px sidebar for desktop in both themes unless authenticated responsive evidence resolves the 1012px target/spec breakpoint conflict.
+4. **Top bar:** `apps/web/src/app/workspace-topbar.css`, shell markup, and dark overrides — style breadcrumb and theme/avatar/logout consistently. Keep existing handlers. Keep search as presentation-only; its display in dark mode will follow the supplied dark screenshot (which omits search) unless shared-component requirements indicate otherwise.
+5. **Hero:** `apps/web/src/app/dashboard-hero.css` and `dashboard-dark-compat.css` — show the eyebrow, title, subtitle and existing booking/view actions in dark mode, connected to current routes/state.
+6. **Stat grid and occupancy:** `apps/web/src/app/dashboard-metrics.css` and dark overrides — apply dark card, chip, label/value, LIVE visibility and occupancy well styling. Values and percentages remain from `getDashboardSummary()`; do not enter reference sample values.
+7. **Bottom panels:** `apps/web/src/app/dashboard-panels.css` and dark overrides — match availability and quick-action panels while retaining existing live proportions and route links.
+8. **Press states:** `apps/web/src/app/dashboard-press.css` and dark overrides — use 150ms raise/inset behavior for interactive surfaces, retain persistent route-active navigation, and check reduced-motion behavior.
 
-## Verification and deliverables
+No backend, API, route handlers, authentication, business logic, database, or data fetching changes are planned. The JSX may change only when needed to add or expose presentation elements; displayed data stays bound to the current data layer.
 
-- Start the web dev server using the command above and attempt the requested `npx playwright screenshot --viewport-size=1440,920 --wait-for-timeout=2500` capture to `shots/`.
-- Compare target/current screenshots by region and record any remaining deltas in `docs/ui-diff-N.md`.
-- Run web lint, typecheck, production build, and the existing web tests. Check responsive overflow and the protected dashboard's existing controls where an authenticated session is available.
-- Record pass/fail and blockers in `docs/test-report-N.md`; report screenshots, UI-only changed files, iterations, and accepted deviations.
+## Visual check and test plan
+
+- After a usable signed-in local session exists, capture at 1440×920 with `npx playwright screenshot --viewport-size=1440,920 --wait-for-timeout=2500 URL shots/step-N.png` and compare light and dark screenshots region by region. Until then, do not claim screenshot-level passes.
+- Check the supplied 1012px dark target against the requested 1024px collapse breakpoint; report any accepted deviation if viewport scaling cannot be determined.
+- Exercise navigation active state, card/button press feedback, search focus, view toggle, theme toggle, avatar/account menu, logout, booking link and quick-action routes.
+- Run web lint, typecheck, existing tests, production build, and `git diff --check`. Record outcomes and any protected-route/browser blockers in `docs/ui-diff-N.md` and `docs/test-report-N.md`.
 
 ## Forbidden paths and data boundary
 
-**Forbidden/read-only:** `apps/api/`, server code, routes/controllers/models, migrations, Prisma schema/seeds, SQL, `.env*`, authentication logic, and data-fetching/business logic. No runtime dependencies or `package.json` scripts may change. Only UI markup, CSS, static assets, `docs/`, and `shots/` may be changed. Existing dashboard data and actions remain the source of truth.
+**Read-only / forbidden:** backend/API code, server routes/controllers/models, migrations, Prisma schema/seeds, SQL, `.env*`, auth logic, and all data-fetching/business logic. No runtime dependency or package script changes. Only presentation markup, CSS, static assets, docs, and screenshots may change. Existing live data and actions remain the source of truth.

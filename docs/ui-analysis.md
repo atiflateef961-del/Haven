@@ -34,3 +34,41 @@
 ## Shadow direction rule
 
 Light comes from the **top-left**. Raised surfaces must pair a pale highlight shifted up/left with a warmer, darker shadow shifted down/right. Inset surfaces reverse that relationship: the warm darker edge sits up/left inside the surface and the pale highlight sits down/right inside. The supplied raise, raise-sm, inset, inset-sm, CTA, logo-in, and dot-halo values in the request are the exact reference. Cards, panels, chips, buttons, and the logo tile are raised; search, tracks, occupancy well, active navigation, and toggle track are inset; the CTA uses its orange-tinted CTA shadow.
+
+## Dark-theme target analysis (supplemental)
+
+### Evidence and live-app access
+
+The supplied dark target is a 1012 × 645 capture of the dashboard at desktop width. Earlier supplied images in this conversation include the warm light target and a large light-theme current-app capture. The separate annotated shadow-guide image mentioned in the brief is not available in the current attachment set; the numerical shadow recipe in the brief is the reference. I checked the local app at `http://localhost:3000/dashboard`: it redirects to `/login` (307), so this environment has no authenticated dashboard view to compare with the target. Restarting through the repository dev command also stopped with port 3000 still occupied. I did not change app code or attempt to bypass authentication during analysis.
+
+### Dark target region inventory and concrete differences
+
+1. **Overall canvas:** the dark target uses a uniform charcoal workspace (#26292F range), while the earlier current screenshot uses pale warm canvas and an oversized white hero card. Use the dark canvas token throughout the shell.
+2. **Sidebar width:** target sidebar is about 190px at a 1012px viewport; the written light-theme spec calls for 264px desktop sidebar. Keep the documented 264px light layout and check the target's compact dark presentation independently.
+3. **Sidebar divider:** target has a subtle vertical hairline; use the specified low-opacity white border in dark mode.
+4. **Brand tile:** target is a compact orange raised tile, 36px-ish in the provided scaled capture, with a centered white house icon. The existing light mark must remain white and theme-independent.
+5. **Brand name:** target stacks Haven / Management in a small bold two-line lockup, with a tiny orange WORKSPACE kicker; it does not consume the sidebar width on one line.
+6. **Navigation density:** target rows are compact and begin with Overview; earlier current capture begins lower in the nav and has larger spacing. Keep the intended item order and 44px row sizing from the specification, allowing screenshot scale to account for rendered pixels.
+7. **Active navigation:** target Overview is a dark inset pill with orange icon/text and a right-edge orange dot, rather than the larger warm light pill.
+8. **Sidebar footer:** target pins a dark raised account card with an orange J avatar, Workspace, and Owner access at the bottom. The current dark compatibility rule hides the account footer, so this is a concrete missing dark-mode region.
+9. **Header placement:** target breadcrumb starts at the top of the main column, with the theme/avatar/logout controls at the right. The dark target does not show the search field; the light target includes it. This is a theme-specific difference in the supplied images, to be reconciled with the brief's request for shared components.
+10. **Header controls:** target circles are small, dark raised controls with compact gaps; avatar is a bright orange circle and logout remains an icon button.
+11. **Hero surface:** dark target hero is directly on the canvas, not inside the bordered/glass panel shown by the earlier current dark appearance. Target title is roughly 32px in this scaled image and subtitle is muted gray.
+12. **Hero eyebrow:** target uses orange, uppercase, tracked YOUR WORKSPACE above the heading; it is absent from the earlier compact dark compatibility presentation if the general hero styles suppress it.
+13. **Hero actions:** target shows a dark inset grid/list switch and an orange New booking CTA on the title row. Existing dark compatibility hides the hero action group, which conflicts with this target.
+14. **Metric layout:** target places four cards in the first row and three cards plus occupancy in the second. The current main dashboard already has live metric structures, but dark compatibility does not fully apply the target grid treatment.
+15. **Metric card surface:** target cards are dark gray raised panels with subtle top-left highlights and bottom-right shadows, without the thick bright accent stripes visible in the earlier light app screenshot.
+16. **Metric icons:** target uses 32px colored square-ish chips with white icons and warm orange, gray, rust, teal, rose, and amber gradients; target icon treatment is smaller than the light spec's 48px chips.
+17. **LIVE badges:** target dark image omits LIVE pills, while the light target includes them. Existing dark compatibility hides them, matching this target region.
+18. **Metric text:** labels are muted gray, values are high-contrast off-white, and values are visually smaller than the light target's 34px values due to image scale.
+19. **Occupancy well:** target is inset charcoal, has OCCUPANCY, orange 0%, dark inset track and live caption. Existing dark compatibility places occupancy in the grid but needs the exact dark geometry and palette.
+20. **Bottom-left panel:** target shows Bed availability, View details, two labeled live tracks, teal available and rose occupied fills. The earlier current screenshot did not show this panel at the same viewport position.
+21. **Bottom-right panel:** target shows Quick actions with three compact raised dark buttons and orange/amber/rust chips; this panel is absent from the earlier current dashboard screenshot.
+22. **Typography scale:** target is a compact dashboard density compared with the earlier oversized capture. Preserve Plus Jakarta Sans-first fallback stack and the values in the spec where they apply; do not infer CSS pixels directly from a downscaled screenshot.
+23. **Responsive composition:** target is a 1012px wide image that still has a sidebar plus main content, four stat columns, and the two lower panels. The spec's 1024px two-column breakpoint would collapse at a nominal 1012px viewport, so breakpoint behavior is an explicit target/spec conflict to resolve from actual viewport/browser scale before changing it.
+24. **Data:** target's visible sample counts are illustrative only. All displayed values and occupancy/track widths must continue to derive from the existing dashboard summary.
+25. **Actions and state:** the theme toggle must keep changing root `data-theme`; avatar/account and logout must retain their existing behavior. View switch, booking and quick-action controls must remain connected to existing UI state/routes.
+
+### Shadow direction rule
+
+The light reference says light arrives from the top-left: raised surfaces get a pale highlight up/left and warm darker shadow down/right; inset surfaces reverse the pair. The dark reference keeps the same offsets and blur, replacing highlight colors with subtle white and the dark shadow with black. Thus the direction and geometry do not change between themes; only shadow colors and opacities do. Use the brief's supplied raise, raise-sm, inset, inset-sm, CTA, logo-in, and dot-halo formulas as the canonical values.
