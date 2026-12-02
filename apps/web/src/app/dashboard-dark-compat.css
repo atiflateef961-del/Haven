@@ -159,6 +159,9 @@ html[data-theme="dark"] .protected-header .protected-account__identity:hover,
 html[data-theme="dark"] .protected-header .protected-logout--pill .protected-logout__button:not(:disabled):hover { border: 0; background: var(--neo-card-gradient); box-shadow: var(--neo-raise-sm); color: var(--neo-orange); transform: translateY(-1px); }
 @media (max-width: 1023px) {
   html[data-theme="dark"] .protected-header { gap: 12px; padding-inline: 22px; }
+  html[data-theme="dark"] .protected-shell:has(.dashboard-page) .protected-sidebar { position: fixed; z-index: 6; inset: 0 auto 0 0; width: min(264px, calc(100vw - 48px)); height: 100dvh; padding: 22px 14px 14px; visibility: hidden; transform: translateX(-105%); transition: transform 240ms ease, visibility 0s linear 240ms; }
+  html[data-theme="dark"] .protected-shell:has(.dashboard-page) .protected-sidebar--open { visibility: visible; transform: translateX(0); transition-delay: 0s; }
+  html[data-theme="dark"] .protected-scrim { position: fixed; z-index: 5; display: block; inset: 0; border: 0; background: rgb(0 0 0 / 48%); }
   html[data-theme="dark"] .protected-menu-button { display: grid; width: 42px; height: 42px; flex: 0 0 42px; align-content: center; justify-items: center; gap: 4px; padding: 0; border: 0; border-radius: 50%; background: var(--neo-card-gradient); box-shadow: var(--neo-raise-sm); }
   html[data-theme="dark"] .protected-menu-button span { width: 16px; height: 2px; border-radius: 2px; background: var(--neo-nav); }
 }
