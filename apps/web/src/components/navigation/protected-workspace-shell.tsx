@@ -121,7 +121,12 @@ export function ProtectedWorkspaceShell({
         aria-label="Workspace menu"
       >
         <Link className="protected-brand" href="/dashboard" onClick={closeNavigation}>
-          <span className="protected-brand__wordmark">Haven <span>Management</span></span>
+          <span className="protected-brand__mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m3 10.5 9-7.5 9 7.5M5 9v12h14V9M9 21v-7h6v7" />
+            </svg>
+          </span>
+          <span className="protected-brand__wordmark"><span>Haven</span><span>Management</span></span>
           <small>WORKSPACE</small>
         </Link>
         <WorkspaceNavigation onNavigate={closeNavigation} />
@@ -135,7 +140,7 @@ export function ProtectedWorkspaceShell({
           onClick={() => setAccountMenuOpen((open) => !open)}
         >
           <span className="protected-sidebar__account-avatar" aria-hidden="true">{accountPresentation.initials}</span>
-          <span className="protected-sidebar__account-copy"><strong>Workspace</strong><small>Workspace access</small></span>
+          <span className="protected-sidebar__account-copy"><strong>Workspace</strong><small>Owner access</small></span>
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="m7 4 6 6-6 6" /></svg>
         </button>
       </aside>

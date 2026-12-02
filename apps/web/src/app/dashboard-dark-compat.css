@@ -1,8 +1,111 @@
-/* Keep the existing dark workspace presentation steady while the light theme is reskinned. */
-html[data-theme="dark"] .protected-brand { display: block; }
-html[data-theme="dark"] .protected-brand__wordmark { display: block; }
-html[data-theme="dark"] .protected-brand small { display: block; margin: 0.25rem 0 0 0.75rem; color: var(--text-secondary); font-size: var(--type-caption); letter-spacing: 0.12em; }
-html[data-theme="dark"] .protected-sidebar__account { display: none; }
+/* The dark dashboard keeps the target's compact layout and uses the same soft-relief language. */
+html[data-theme="dark"] .protected-shell:has(.dashboard-page) .protected-sidebar {
+  z-index: 6;
+  width: 264px;
+  padding: 22px 14px 14px;
+  border-color: var(--neo-hairline);
+  background: var(--neo-canvas);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-theme="dark"] .protected-shell:has(.dashboard-page) .protected-brand {
+  display: grid;
+  min-height: 64px;
+  grid-template-columns: 52px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 1px;
+  margin: 0 4px 22px;
+  color: var(--neo-ink);
+  font-size: 18.5px;
+  font-weight: 800;
+  line-height: 1.08;
+  text-decoration: none;
+}
+html[data-theme="dark"] .protected-brand::before { display: none; }
+html[data-theme="dark"] .protected-brand__mark {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  place-items: center;
+  border-radius: var(--neo-logo-radius);
+  background: var(--neo-logo-gradient);
+  box-shadow: var(--neo-raise-sm), var(--neo-logo-inset);
+  color: white;
+}
+html[data-theme="dark"] .protected-brand__mark svg { width: 25px; height: 25px; color: white; }
+html[data-theme="dark"] .protected-brand__wordmark { grid-column: 2; min-width: 0; color: var(--neo-ink); font-size: 18.5px; font-weight: 800; }
+html[data-theme="dark"] .protected-brand__wordmark span { display: block; color: var(--neo-ink); font-weight: 800; }
+html[data-theme="dark"] .protected-brand small { grid-column: 2; margin: 0; color: var(--neo-orange); font-size: 10.5px; font-weight: 800; letter-spacing: 3.5px; line-height: 1.2; }
+html[data-theme="dark"] .protected-sidebar__label { display: none; }
+html[data-theme="dark"] .protected-sidebar__navigation { min-height: 0; flex: 1 1 auto; overflow-x: hidden; overflow-y: auto; padding: 0 1px; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+html[data-theme="dark"] .protected-sidebar__navigation .ui-navigation__list { display: grid; gap: 4px; }
+html[data-theme="dark"] .protected-sidebar__navigation .ui-navigation__link {
+  position: relative;
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--neo-nav);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: color 150ms ease, background 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+html[data-theme="dark"] .protected-sidebar__navigation .ui-navigation__icon,
+html[data-theme="dark"] .protected-sidebar__navigation .ui-navigation__icon svg { width: 18px; height: 18px; }
+html[data-theme="dark"] .protected-sidebar__navigation .ui-navigation__link:hover { background: rgb(255 255 255 / 6%); color: var(--neo-orange); }
+html[data-theme="dark"] .protected-sidebar__navigation .ui-navigation__link[aria-current="page"] {
+  padding-inline-end: 34px;
+  background: var(--neo-active-gradient);
+  box-shadow: var(--neo-inset-sm);
+  color: var(--neo-orange);
+  font-weight: 800;
+}
+html[data-theme="dark"] .protected-sidebar__navigation .ui-navigation__link[aria-current="page"]::before { display: none; }
+html[data-theme="dark"] .protected-sidebar__navigation .ui-navigation__link[aria-current="page"]::after {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--neo-orange);
+  box-shadow: var(--neo-dot-halo);
+  content: "";
+  transform: translateY(-50%);
+}
+html[data-theme="dark"] .protected-sidebar__account {
+  display: flex;
+  width: 100%;
+  min-height: 58px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--neo-action-radius);
+  background: var(--neo-card-gradient);
+  box-shadow: var(--neo-raise-sm);
+  color: var(--neo-ink);
+  cursor: pointer;
+  text-align: left;
+}
+html[data-theme="dark"] .protected-sidebar__account-avatar { display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; border-radius: 50%; background: var(--neo-logo-gradient); box-shadow: var(--neo-raise-sm); color: white; font-size: 15px; font-weight: 800; }
+html[data-theme="dark"] .protected-sidebar__account-copy { display: grid; min-width: 0; flex: 1; gap: 2px; }
+html[data-theme="dark"] .protected-sidebar__account-copy strong { font-size: 14px; font-weight: 800; }
+html[data-theme="dark"] .protected-sidebar__account-copy small { color: var(--neo-sub); font-size: 11.5px; font-weight: 700; }
+html[data-theme="dark"] .protected-sidebar__account > svg { width: 16px; height: 16px; color: var(--neo-nav); }
 html[data-theme="dark"] .protected-header__search,
 html[data-theme="dark"] .dashboard-hero__actions { display: none; }
 html[data-theme="dark"] .dashboard-hero {

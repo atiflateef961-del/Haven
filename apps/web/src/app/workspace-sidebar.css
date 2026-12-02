@@ -14,7 +14,7 @@ html[data-theme="light"] .protected-sidebar {
 
 html[data-theme="light"] .protected-brand {
   display: grid;
-  min-height: 52px;
+  min-height: 64px;
   grid-template-columns: 52px minmax(0, 1fr);
   grid-template-rows: auto auto;
   align-content: center;
@@ -28,17 +28,21 @@ html[data-theme="light"] .protected-brand {
   line-height: 1.15;
   text-decoration: none;
 }
+html[data-theme="light"] .protected-brand::before { display: none; }
 
-html[data-theme="light"] .protected-brand::before {
+html[data-theme="light"] .protected-brand__mark {
+  display: grid;
   width: 52px;
   height: 52px;
+  place-items: center;
   grid-column: 1;
   grid-row: 1 / span 2;
   border-radius: var(--neo-logo-radius);
-  background: var(--neo-logo-gradient) url("/icon.svg") center / 24px no-repeat;
+  background: var(--neo-logo-gradient);
   box-shadow: var(--neo-raise-sm), var(--neo-logo-inset);
-  content: "";
+  color: white;
 }
+html[data-theme="light"] .protected-brand__mark svg { width: 25px; height: 25px; color: white; }
 
 html[data-theme="light"] .protected-brand__wordmark {
   grid-column: 2;
@@ -46,9 +50,9 @@ html[data-theme="light"] .protected-brand__wordmark {
   color: var(--neo-ink);
   font-size: 18.5px;
   font-weight: 800;
-  white-space: nowrap;
+  line-height: 1.08;
 }
-html[data-theme="light"] .protected-brand__wordmark span { color: var(--neo-ink); font-weight: 800; }
+html[data-theme="light"] .protected-brand__wordmark span { display: block; color: var(--neo-ink); font-weight: 800; }
 html[data-theme="light"] .protected-brand small {
   grid-column: 2;
   color: var(--neo-orange);
