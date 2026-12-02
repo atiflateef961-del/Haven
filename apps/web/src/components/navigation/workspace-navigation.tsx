@@ -7,7 +7,7 @@ import { NavigationGroup, NavigationItem } from "@/components/navigation";
 type WorkspaceIconName = "overview" | "hostels" | "rooms" | "students" | "visitors" | "complaints" | "maintenance" | "mess" | "staff" | "bookings" | "invoices" | "profile" | "notifications";
 
 const iconPaths: Record<WorkspaceIconName, string> = {
-  overview: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z",
+  overview: "M3 10.5 12 3l9 7.5 M5 9v12h14V9 M9 21v-7h6v7",
   hostels: "M3 21V7l9-5 9 5v14 M8 21v-7h8v7 M3 10h18",
   rooms: "M5 21V3h13v18 M9 21v-7h9 M14 11h.01 M18 7h3a2 2 0 0 1 0 4h-3 M20 11v2",
   students: "m2 9 10-5 10 5-10 5L2 9z M6 11v5c3 3 9 3 12 0v-5 M22 9v6",

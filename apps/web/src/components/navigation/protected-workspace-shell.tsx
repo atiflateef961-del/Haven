@@ -68,6 +68,7 @@ export function ProtectedWorkspaceShell({
     if (!accountMenuOpen) return;
     accountDropdownRef.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus({ preventScroll: true });
     const closeOnPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest(".protected-sidebar__account")) return;
       if (!accountMenuRef.current?.contains(event.target as Node)) {
         setAccountMenuOpen(false);
         window.requestAnimationFrame(() => accountButtonRef.current?.focus({ preventScroll: true }));
@@ -119,9 +120,24 @@ export function ProtectedWorkspaceShell({
         ref={navigationRef}
         aria-label="Workspace menu"
       >
-        <Link className="protected-brand" href="/dashboard" onClick={closeNavigation}>Haven <span>Management</span></Link>
-        <p className="protected-sidebar__label">WORKSPACE</p>
+        <Link className="protected-brand" href="/dashboard" onClick={closeNavigation}>
+          <span className="protected-brand__wordmark">Haven <span>Management</span></span>
+          <small>WORKSPACE</small>
+        </Link>
         <WorkspaceNavigation onNavigate={closeNavigation} />
+        <button
+          className="protected-sidebar__account"
+          type="button"
+          aria-label="Open account menu"
+          aria-haspopup="menu"
+          aria-expanded={accountMenuOpen}
+          aria-controls="workspace-account-options"
+          onClick={() => setAccountMenuOpen((open) => !open)}
+        >
+          <span className="protected-sidebar__account-avatar" aria-hidden="true">{accountPresentation.initials}</span>
+          <span className="protected-sidebar__account-copy"><strong>Workspace</strong><small>Workspace access</small></span>
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="m7 4 6 6-6 6" /></svg>
+        </button>
       </aside>
       {navigationOpen ? (
         <button className="protected-scrim" type="button" aria-label="Close navigation" onClick={closeNavigation} />
@@ -139,8 +155,12 @@ export function ProtectedWorkspaceShell({
           >
             <span /><span /><span />
           </button>
-          <span className="protected-header__title">Haven Management <span aria-hidden="true">|</span> Workspace</span>
+          <span className="protected-header__title"><span>Haven Management</span><span aria-hidden="true">|</span><strong>Workspace</strong></span>
           {demoDataActive ? <span className="demo-data-badge">Demo data</span> : null}
+          <label className="protected-header__search">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10.8" cy="10.8" r="6.8" /><path strokeLinecap="round" d="m16 16 4.5 4.5" /></svg>
+            <input type="search" aria-label="Search hostels and students" placeholder="Search hostels, students..." />
+          </label>
           <div className="protected-header__actions">
             <div className="protected-header__control-capsule">
               <div className="protected-theme-control"><ThemeToggle /></div>
@@ -152,6 +172,7 @@ export function ProtectedWorkspaceShell({
                 aria-label="Account menu"
                 aria-expanded={accountMenuOpen}
                 aria-haspopup="menu"
+                aria-controls="workspace-account-options"
                 title="Account menu"
                 data-tooltip="Account menu"
                 onClick={() => setAccountMenuOpen((open) => !open)}
@@ -161,7 +182,7 @@ export function ProtectedWorkspaceShell({
                 <svg className="protected-account__chevron" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="m5 7.5 5 5 5-5" /></svg>
               </button>
               {accountMenuOpen ? (
-                <div className="protected-account__dropdown" ref={accountDropdownRef} role="menu" aria-label="Account options" onKeyDown={handleAccountMenuKeyDown}>
+                <div className="protected-account__dropdown" id="workspace-account-options" ref={accountDropdownRef} role="menu" aria-label="Account options" onKeyDown={handleAccountMenuKeyDown}>
                   <Link role="menuitem" href="/my-profile" onClick={closeAccountMenu}>Profile</Link>
                   <Link role="menuitem" href="/my-profile#hostel-preferences" onClick={closeAccountMenu}>Hostel &amp; room preferences</Link>
                   <div className="protected-account__dropdown-divider" role="separator" />
