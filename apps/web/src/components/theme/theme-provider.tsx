@@ -8,8 +8,6 @@ import {
 } from "react";
 import {
   isTheme,
-  THEME_COOKIE_MAX_AGE,
-  THEME_COOKIE_NAME,
   THEME_STORAGE_KEY,
   type Theme,
 } from "@/lib/theme";
@@ -56,9 +54,8 @@ export function ThemeProvider({
     try {
       localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
     } catch {
-      // The cookie still preserves the preference when storage is unavailable.
+      // The in-memory theme remains usable when local storage is unavailable.
     }
-    document.cookie = `${THEME_COOKIE_NAME}=${nextTheme}; Path=/; Max-Age=${THEME_COOKIE_MAX_AGE}; SameSite=Lax`;
     notifyThemeSubscribers();
   }
 

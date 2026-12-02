@@ -1,4 +1,4 @@
-# Test Report — Iteration 2 (light and dark)
+ï»¿# Test Report â€” Iteration 2 (light and dark)
 
 ## Automated checks
 
@@ -17,15 +17,15 @@
 
 | Check | Result | Evidence or blocker |
 |---|---|---|
-| 1440×920 light dashboard screenshot | BLOCKED | `/dashboard` on localhost redirects to `/login` (307); no authenticated session is available. |
-| 1440×920 dark dashboard screenshot | BLOCKED | Same protected-route redirect. No local Playwright package is present; `npx.cmd` resolution stalled and offline resolution returned `ENOTCACHED`. |
+| 1440Ã—920 light dashboard screenshot | BLOCKED | `/dashboard` on localhost redirects to `/login` (307); no authenticated session is available. |
+| 1440Ã—920 dark dashboard screenshot | BLOCKED | Same protected-route redirect. No local Playwright package is present; `npx.cmd` resolution stalled and offline resolution returned `ENOTCACHED`. |
 | Dashboard dev-server start | BLOCKED | The repository port guard could not restart the process on 3000; direct Next startup on 3001 reported the existing `.next` development lock. The existing 3000 route still answers with the login redirect. |
 | Region-by-region screenshot comparison | BLOCKED | No dashboard after screenshot exists. Source-level deltas are listed in `docs/ui-diff-2.md`; visual pass is not asserted. |
 | Navigation active pill moves on click | UNVERIFIED | Source retains pathname-driven `aria-current` with one matching route item; browser click not available. |
 | Cards/buttons sink within 150ms | UNVERIFIED | Dark and light CSS defines 150ms transitions and active inset shadows; no browser timing check. |
 | Search focus | UNVERIFIED | Light search retains its focus-within style. Dark target hides search. Browser focus check unavailable. |
 | Grid/list toggle | UNVERIFIED | Existing client component updates local view state and `data-view`; browser interaction not available. |
-| Theme toggle | PARTIAL | Source audit confirms the root `data-theme` and `localStorage` update. Existing provider also writes the same-site theme cookie for server-rendered preference; it makes no backend/API call. The explicit browser toggle check is blocked. |
+| Theme toggle | PASS (source audit) | Root `data-theme` and `localStorage` are updated; the presentation preference is not written to a cookie or sent to the server. The explicit browser toggle check is blocked. |
 | Avatar/account menu | UNVERIFIED | Existing button and account-menu keyboard/outside-click behavior are retained; browser interaction not available. |
 | Logout | UNVERIFIED | Existing `LogoutButton` is retained; browser interaction not available. |
 | Console and network baseline | BLOCKED | No authenticated browser trace was available to compare console output or network traffic. |
