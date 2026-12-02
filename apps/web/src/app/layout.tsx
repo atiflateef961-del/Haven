@@ -4,6 +4,7 @@ import { headers, cookies } from "next/headers";
 import "./globals.css";
 import "./haven-light.css";
 import "./tokens.css";
+import "./workspace-shell.css";
 import { AmbientBackground } from "@/components/motion/ambient-background";
 import { MotionProvider } from "@/components/motion/motion-provider";
 import { ThemeProvider } from "@/components/theme/theme-provider";
