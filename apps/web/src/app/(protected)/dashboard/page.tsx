@@ -14,6 +14,7 @@ import { formatMoney } from "@/lib/money.mjs";
 import { DEMO_MODE, demoMetricTrends, demoMonthlyCollections, demoNotifications, demoOrganizationSummary } from "@/lib/demo-data";
 import { RevenueTrendCanvas } from "@/components/dashboard/revenue-trend-canvas";
 import { StatIcon, type StatIconName } from "@/components/ui/stat-icon";
+import { DashboardHeroActions } from "@/components/dashboard/dashboard-hero-actions";
 
 type DashboardMetric = {
   key: string;
@@ -352,10 +353,13 @@ export default async function DashboardPage() {
 
   return (
     <main className="page-content dashboard-page" data-demo-data={isDemoPage ? "true" : undefined}>
-      <header className="page-heading">
-        <p className="auth-eyebrow">YOUR WORKSPACE</p>
-        <h1>Overview</h1>
-        <p className="dashboard-intro">A live view of your hostels, students, and daily operations.</p>
+      <header className="dashboard-hero">
+        <div className="dashboard-hero__copy">
+          <p className="auth-eyebrow">YOUR WORKSPACE</p>
+          <h1>Overview</h1>
+          <p className="dashboard-intro">A live view of your hostels, students, and daily operations.</p>
+        </div>
+        <DashboardHeroActions />
       </header>
 
       {result.status === "forbidden" ? (
