@@ -8,6 +8,7 @@ import "./workspace-shell.css";
 import "./workspace-sidebar.css";
 import "./workspace-topbar.css";
 import "./dashboard-hero.css";
+import "./dashboard-metrics.css";
 import { AmbientBackground } from "@/components/motion/ambient-background";
 import { MotionProvider } from "@/components/motion/motion-provider";
 import { ThemeProvider } from "@/components/theme/theme-provider";

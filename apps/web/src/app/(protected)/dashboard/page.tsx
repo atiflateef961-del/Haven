@@ -25,7 +25,6 @@ type DashboardMetric = {
   detail?: string;
   trend?: number[];
   goodWhen?: "up" | "down";
-  money?: boolean;
 };
 
 function MetricSparkline({ values, label, goodWhen = "up" }: { values: number[]; label: string; goodWhen?: "up" | "down" }) {
@@ -107,10 +106,9 @@ function OrganizationDashboard({
     { key: "buildings", label: "Buildings", icon: "building", value: totals.buildings, href: "/hostels", trend: demoMetricTrends.buildings, goodWhen: "up" },
     { key: "rooms", label: "Rooms", icon: "room", value: totals.rooms, href: "/room-availability", trend: demoMetricTrends.rooms, goodWhen: "up" },
     { key: "beds", label: "Active beds", icon: "bed", value: totals.beds, href: "/room-availability", trend: demoMetricTrends.beds, goodWhen: "up" },
-    { key: "occupiedBeds", label: "Occupied beds", icon: "occupied-bed", value: totals.occupiedBeds, href: "/room-availability", trend: demoMetricTrends.occupiedBeds, goodWhen: "down" },
     { key: "availableBeds", label: "Available beds", icon: "available-bed", value: totals.availableBeds, href: "/room-availability", trend: demoMetricTrends.availableBeds, goodWhen: "up" },
+    { key: "occupiedBeds", label: "Occupied beds", icon: "occupied-bed", value: totals.occupiedBeds, href: "/room-availability", trend: demoMetricTrends.occupiedBeds, goodWhen: "down" },
     { key: "students", label: "Students", icon: "graduation-cap", value: totals.students, href: "/students", trend: demoMetricTrends.students, goodWhen: "up" },
-    { key: "revenue", label: "Monthly collections", icon: "wallet", value: Number(organizations[0]?.collectedLast30Days ?? 0), href: "/invoices", trend: demoMetricTrends.revenue, goodWhen: "up", money: true },
   ] : [
     { key: "hostels", label: "Hostels", icon: "hostel", value: totals.hostels, href: "/hostels" },
     { key: "buildings", label: "Buildings", icon: "building", value: totals.buildings, href: "/hostels" },
@@ -145,18 +143,27 @@ function OrganizationDashboard({
 
   return (
     <>
-      <div className="dashboard-stats" role="list" aria-label="Workspace summary">
+      <div className="dashboard-stats" data-view="grid" role="list" aria-label="Workspace summary">
         {metrics.map((metric) => (
           <SurfaceCard as="div" role="listitem" className="dashboard-stat" padding="md" key={metric.key}>
             <Link className="dashboard-stat__link" href={metric.href} aria-label={`View ${metric.label.toLowerCase()} records`}>
               <span className="dashboard-stat__icon-slot"><StatIcon name={metric.icon} /></span>
+              <span className={`dashboard-stat__live${isDemo ? " dashboard-stat__live--demo" : ""}`}><i aria-hidden="true" />{isDemo ? "DEMO" : "LIVE"}</span>
               <span className="dashboard-stat__label">{metric.label}</span>
-              <strong className="dashboard-stat__value">{metric.money ? <>PKR <AnimatedMetricValue value={metric.value} /></> : <AnimatedMetricValue value={metric.value} />}</strong>
+              <strong className="dashboard-stat__value"><AnimatedMetricValue value={metric.value} /></strong>
               {metric.trend ? <MetricSparkline values={metric.trend} label={metric.label} goodWhen={metric.goodWhen} /> : null}
               {metric.detail ? <span className="dashboard-stat__detail">{metric.detail}</span> : null}
             </Link>
           </SurfaceCard>
         ))}
+        <SurfaceCard as="div" role="listitem" className="dashboard-occupancy-well" padding="md">
+          <p>OCCUPANCY</p>
+          <strong>{occupancyRate ?? 0}%</strong>
+          <div className="dashboard-occupancy-well__track" role="progressbar" aria-label="Bed occupancy" aria-valuemin={0} aria-valuemax={100} aria-valuenow={occupancyRate ?? 0}>
+            <span style={{ width: `${occupancyRate ?? 0}%` }} />
+          </div>
+          <small>{totals.occupiedBeds.toLocaleString("en-US")} of {totals.beds.toLocaleString("en-US")} beds occupied</small>
+        </SurfaceCard>
       </div>
 
       <div className="dashboard-overview-grid">
