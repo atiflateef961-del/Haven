@@ -1,0 +1,86 @@
+html[data-theme="light"] .dashboard-summary-panels {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 22px;
+}
+html[data-theme="light"] .dashboard-summary-panels > .dashboard-panel,
+html[data-theme="light"] .dashboard-hostel-panel,
+html[data-theme="light"] .dashboard-feed-grid > .dashboard-panel,
+html[data-theme="light"] .dashboard-collections {
+  min-width: 0;
+  height: auto;
+  padding: 20px 24px;
+  border: 0;
+  border-radius: var(--neo-panel-radius);
+  background: var(--neo-card-gradient);
+  box-shadow: var(--neo-raise);
+}
+html[data-theme="light"] .dashboard-summary-panels .dashboard-panel__heading { align-items: center; margin-bottom: 14px; }
+html[data-theme="light"] .dashboard-summary-panels .dashboard-panel__heading h2,
+html[data-theme="light"] .dashboard-hostel-panel .dashboard-panel__heading h2,
+html[data-theme="light"] .dashboard-feed-grid .dashboard-panel__heading h2 { color: var(--neo-ink); font-size: 15px; font-weight: 800; }
+html[data-theme="light"] .dashboard-availability-panel .dashboard-panel__heading a {
+  color: var(--neo-orange-dark);
+  font-size: 12.5px;
+  font-weight: 800;
+  text-decoration: none;
+}
+html[data-theme="light"] .dashboard-availability-panel .dashboard-panel__heading a:hover { text-decoration: underline; text-underline-offset: 3px; }
+html[data-theme="light"] .dashboard-availability-row { display: grid; gap: 7px; margin-top: 12px; }
+html[data-theme="light"] .dashboard-availability-row > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--neo-track-label); font-size: 13.5px; font-weight: 700; }
+html[data-theme="light"] .dashboard-availability-track {
+  height: 12px;
+  overflow: hidden;
+  border-radius: var(--neo-pill);
+  background: var(--neo-well-gradient);
+  box-shadow: var(--neo-inset-sm);
+}
+html[data-theme="light"] .dashboard-availability-track > span { display: block; height: 100%; border-radius: inherit; transition: width 250ms ease; }
+html[data-theme="light"] .dashboard-availability-track__available { background: linear-gradient(90deg, var(--neo-teal-start), var(--neo-teal-end)); }
+html[data-theme="light"] .dashboard-availability-track__occupied { background: linear-gradient(90deg, var(--neo-rose-start), var(--neo-rose-end)); }
+
+html[data-theme="light"] .dashboard-quick-actions__links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+html[data-theme="light"] .dashboard-quick-action {
+  display: grid;
+  min-width: 0;
+  min-height: 82px;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 9px 6px;
+  border-radius: var(--neo-action-radius);
+  background: linear-gradient(145deg, #f1eadd, #e7dcc6);
+  box-shadow: var(--neo-raise-sm);
+  color: var(--neo-track-label);
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+}
+html[data-theme="light"] .dashboard-quick-action .stat-icon-tile {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--neo-logo-gradient);
+  box-shadow: var(--neo-raise-sm), var(--neo-logo-inset);
+  color: white;
+}
+html[data-theme="light"] .dashboard-quick-action .stat-icon-tile svg { width: 20px; height: 20px; }
+html[data-theme="light"] .dashboard-quick-action:has([data-icon="graduation-cap"]) .stat-icon-tile { background: linear-gradient(145deg, var(--neo-amber-start), var(--neo-amber-end)); }
+html[data-theme="light"] .dashboard-quick-action:has([data-icon="complaint-total"]) .stat-icon-tile { background: linear-gradient(145deg, var(--neo-rust-start), var(--neo-rust-end)); }
+
+html[data-theme="light"] .dashboard-hostel-panel { min-width: 0; }
+html[data-theme="light"] .dashboard-hostel-panel .dashboard-panel__eyebrow { color: var(--neo-sub); font-size: 10px; font-weight: 800; letter-spacing: 2px; }
+html[data-theme="light"] .dashboard-hostel-panel .dashboard-hostel-table th { color: var(--neo-sub); }
+html[data-theme="light"] .dashboard-hostel-panel .dashboard-hostel-table td { border-color: var(--neo-hairline); color: var(--neo-track-label); }
+html[data-theme="light"] .dashboard-hostel-panel .dashboard-hostel-table a { color: var(--neo-orange-dark); }
+
+@media (max-width: 900px) {
+  html[data-theme="light"] .dashboard-summary-panels { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 639px) {
+  html[data-theme="light"] .dashboard-summary-panels > .dashboard-panel,
+  html[data-theme="light"] .dashboard-hostel-panel { padding: 18px; }
+  html[data-theme="light"] .dashboard-quick-actions__links { gap: 8px; }
+  html[data-theme="light"] .dashboard-quick-action { min-height: 76px; font-size: 11px; }
+}

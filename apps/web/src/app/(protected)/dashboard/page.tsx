@@ -2,7 +2,6 @@ import { SurfaceCard } from "@/components/ui/surface-card";
 import Link from "next/link";
 import { DashboardNotifications } from "@/components/dashboard/dashboard-notifications";
 import { AnimatedMetricValue } from "@/components/dashboard/animated-metric-value";
-import { OccupancyRing } from "@/components/dashboard/occupancy-ring";
 import {
   getDashboardNotifications,
   getDashboardSummary,
@@ -166,36 +165,37 @@ function OrganizationDashboard({
         </SurfaceCard>
       </div>
 
-      <div className="dashboard-overview-grid">
-        <SurfaceCard className="dashboard-panel dashboard-occupancy-panel" padding="lg">
+      <div className="dashboard-overview-grid dashboard-summary-panels">
+        <SurfaceCard className="dashboard-panel dashboard-availability-panel" padding="lg">
           <div className="dashboard-panel__heading">
-            <div>
-              <p className="dashboard-panel__eyebrow">CURRENT SNAPSHOT</p>
-              <h2>Bed occupancy</h2>
+            <h2>Bed availability</h2>
+            <Link href="/room-availability">View details <span aria-hidden="true">→</span></Link>
+          </div>
+          <div className="dashboard-availability-row">
+            <div><strong>Available beds</strong><span>{totals.availableBeds.toLocaleString("en-US")}</span></div>
+            <div className="dashboard-availability-track" role="progressbar" aria-label="Available bed capacity" aria-valuemin={0} aria-valuemax={100} aria-valuenow={totals.beds > 0 ? Math.round((totals.availableBeds / totals.beds) * 100) : 0}>
+              <span className="dashboard-availability-track__available" style={{ width: `${totals.beds > 0 ? (totals.availableBeds / totals.beds) * 100 : 0}%` }} />
             </div>
-            <span className="dashboard-period">Live</span>
           </div>
-          <div className="dashboard-occupancy-summary">
-            <OccupancyRing value={occupancyRate} />
-            <dl className="dashboard-occupancy-totals">
-              <div>
-                <dt><span className="dashboard-legend-dot dashboard-legend-dot--occupied" />Occupied beds</dt>
-                <dd>{totals.occupiedBeds.toLocaleString("en-US")}</dd>
-              </div>
-              <div>
-                <dt><span className="dashboard-legend-dot" />Available beds</dt>
-                <dd>{totals.availableBeds.toLocaleString("en-US")}</dd>
-              </div>
-              <div>
-                <dt>Total active capacity</dt>
-                <dd>{totals.beds.toLocaleString("en-US")}</dd>
-              </div>
-            </dl>
+          <div className="dashboard-availability-row">
+            <div><strong>Occupied beds</strong><span>{totals.occupiedBeds.toLocaleString("en-US")}</span></div>
+            <div className="dashboard-availability-track" role="progressbar" aria-label="Occupied bed capacity" aria-valuemin={0} aria-valuemax={100} aria-valuenow={occupancyRate ?? 0}>
+              <span className="dashboard-availability-track__occupied" style={{ width: `${occupancyRate ?? 0}%` }} />
+            </div>
           </div>
-          {occupancyRate === null ? <p className="dashboard-panel__empty">No active bed capacity is available in your dashboard scope.</p> : null}
         </SurfaceCard>
 
-        <SurfaceCard className="dashboard-panel dashboard-hostel-panel" padding="lg">
+        <SurfaceCard className="dashboard-panel dashboard-quick-actions" padding="lg">
+          <div className="dashboard-panel__heading"><h2>Quick actions</h2></div>
+          <div className="dashboard-quick-actions__links">
+            <Link href="/bookings" className="dashboard-quick-action"><StatIcon name="meal-schedule" /><span>New booking</span></Link>
+            <Link href="/students" className="dashboard-quick-action"><StatIcon name="graduation-cap" /><span>Add student</span></Link>
+            <Link href="/complaints" className="dashboard-quick-action"><StatIcon name="complaint-total" /><span>Log complaint</span></Link>
+          </div>
+        </SurfaceCard>
+      </div>
+
+      <SurfaceCard className="dashboard-panel dashboard-hostel-panel" padding="lg">
           <div className="dashboard-panel__heading">
             <div>
               <p className="dashboard-panel__eyebrow">CAPACITY BY PROPERTY</p>
@@ -237,8 +237,7 @@ function OrganizationDashboard({
               </table>
             </div>
           )}
-        </SurfaceCard>
-      </div>
+      </SurfaceCard>
 
       {isDemo ? <RevenueTrendCanvas points={demoMonthlyCollections} /> : null}
 
