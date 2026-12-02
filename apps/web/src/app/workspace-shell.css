@@ -21,12 +21,25 @@ html[data-theme="light"] .dashboard-page {
   padding: 0;
 }
 
+html[data-theme="dark"] .protected-shell:has(.dashboard-page) {
+  min-height: 100vh;
+  grid-template-columns: 264px minmax(0, 1fr);
+  background: var(--neo-canvas);
+}
+html[data-theme="dark"] .protected-shell:has(.dashboard-page) .protected-main { min-width: 0; background: var(--neo-canvas); }
+html[data-theme="dark"] .protected-shell:has(.dashboard-page) .protected-content { min-width: 0; padding: 24px 28px 40px; }
+html[data-theme="dark"] .dashboard-page { width: 100%; max-width: 1600px; gap: 22px; margin-inline: auto; padding: 0; }
+
 @media (max-width: 1023px) {
   html[data-theme="light"] .protected-shell { grid-template-columns: minmax(0, 1fr); }
   html[data-theme="light"] .protected-content { padding-inline: 22px; }
+  html[data-theme="dark"] .protected-shell:has(.dashboard-page) { grid-template-columns: minmax(0, 1fr); }
+  html[data-theme="dark"] .protected-shell:has(.dashboard-page) .protected-content { padding-inline: 22px; }
 }
 
 @media (max-width: 639px) {
   html[data-theme="light"] .protected-content { padding: 18px 16px 32px; }
   html[data-theme="light"] .dashboard-page { gap: 18px; }
+  html[data-theme="dark"] .protected-shell:has(.dashboard-page) .protected-content { padding: 18px 16px 32px; }
+  html[data-theme="dark"] .dashboard-page { gap: 18px; }
 }
