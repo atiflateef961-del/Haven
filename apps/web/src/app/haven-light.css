@@ -95,14 +95,25 @@ html[data-theme="light"] .protected-brand span { color: var(--haven-text); font-
 html[data-theme="light"] .auth-brand__mark {
   display: grid;
   width: 48px;
+  min-width: 48px;
   height: 48px;
+  flex: 0 0 48px;
   place-items: center;
   border: 0;
   border-radius: 14px;
   background: url("/icon.svg") center / cover no-repeat;
-  box-shadow: 0 8px 22px -7px rgb(180 83 9 / 45%);
+  box-shadow: 7px 8px 18px -7px rgb(122 78 32 / 38%), -5px -5px 14px rgb(255 253 248 / 92%), inset 0 1px 0 rgb(255 255 255 / 48%);
   color: transparent;
   font-size: 0;
+}
+html[data-theme="light"] .auth-brand {
+  max-width: 100%;
+  gap: 14px;
+}
+html[data-theme="light"] .auth-brand > span:last-child {
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: normal;
 }
 html[data-theme="light"] .protected-sidebar__label {
   margin: .25rem 0 .75rem 3.25rem;

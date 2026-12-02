@@ -1,0 +1,36 @@
+/* Keep the existing dark workspace presentation steady while the light theme is reskinned. */
+html[data-theme="dark"] .protected-brand { display: block; }
+html[data-theme="dark"] .protected-brand__wordmark { display: block; }
+html[data-theme="dark"] .protected-brand small { display: block; margin: 0.25rem 0 0 0.75rem; color: var(--text-secondary); font-size: var(--type-caption); letter-spacing: 0.12em; }
+html[data-theme="dark"] .protected-sidebar__account { display: none; }
+html[data-theme="dark"] .protected-header__search,
+html[data-theme="dark"] .dashboard-hero__actions { display: none; }
+html[data-theme="dark"] .dashboard-hero {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+  margin: 0 0 20px;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--border-soft, var(--border-subtle));
+  border-radius: 20px;
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-highlight);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+}
+html[data-theme="dark"] .dashboard-hero .auth-eyebrow { margin: 0 0 0.5rem; color: var(--accent); font-size: 12px; letter-spacing: 0.12em; }
+html[data-theme="dark"] .dashboard-hero h1 { margin: 0; color: var(--text-primary); font-size: clamp(1.6rem, 1.25rem + 1.4vw, 2.25rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; }
+html[data-theme="dark"] .dashboard-hero .dashboard-intro { margin: 8px 0 0; color: var(--text-secondary); font-size: clamp(0.9rem, 0.85rem + 0.25vw, 1rem); line-height: 1.5; }
+html[data-theme="dark"] .dashboard-stat__live { display: none; }
+html[data-theme="dark"] .dashboard-occupancy-well { display: flex; min-height: 6.25rem; flex-direction: column; justify-content: center; gap: 0.2rem; background: var(--surface-card); box-shadow: var(--neu-in); }
+html[data-theme="dark"] .dashboard-occupancy-well > p { margin: 0; color: var(--text-secondary); font-size: var(--type-caption); font-weight: 700; letter-spacing: 0.1em; }
+html[data-theme="dark"] .dashboard-occupancy-well > strong { color: var(--accent-champagne); font-size: 1.8rem; font-weight: 800; line-height: 1; }
+html[data-theme="dark"] .dashboard-occupancy-well__track,
+html[data-theme="dark"] .dashboard-availability-track { height: 0.7rem; overflow: hidden; border-radius: 999px; background: var(--bg-secondary); box-shadow: var(--neu-in); }
+html[data-theme="dark"] .dashboard-occupancy-well__track span,
+html[data-theme="dark"] .dashboard-availability-track > span { display: block; height: 100%; border-radius: inherit; }
+html[data-theme="dark"] .dashboard-occupancy-well__track span,
+html[data-theme="dark"] .dashboard-availability-track__occupied { background: var(--destructive); }
+html[data-theme="dark"] .dashboard-availability-track__available { background: var(--accent-sage); }
+html[data-theme="dark"] .dashboard-availability-row > div:first-child { display: flex; justify-content: space-between; gap: 0.75rem; color: var(--text-secondary); font-size: var(--type-body-sm); }
+html[data-theme="dark"] .dashboard-quick-action { display: flex; min-height: 3rem; align-items: center; justify-content: flex-start; gap: 0.75rem; padding: 0.75rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--glass-bg-soft); color: var(--text-primary); text-align: start; text-decoration: none; }

@@ -1,0 +1,33 @@
+html[data-theme="light"] .protected-sidebar__navigation .ui-navigation__link,
+html[data-theme="light"] .protected-sidebar__account,
+html[data-theme="light"] .protected-header .protected-theme-control .ui-theme-toggle,
+html[data-theme="light"] .protected-header .protected-account__identity,
+html[data-theme="light"] .protected-header .protected-logout--pill .protected-logout__button,
+html[data-theme="light"] .dashboard-stat,
+html[data-theme="light"] .dashboard-quick-action,
+html[data-theme="light"] .dashboard-new-booking,
+html[data-theme="light"] .dashboard-view-toggle button {
+  transition-duration: 150ms;
+}
+
+html[data-theme="light"] .protected-sidebar__navigation .ui-navigation__link:active,
+html[data-theme="light"] .protected-sidebar__account:active,
+html[data-theme="light"] .protected-header .protected-theme-control .ui-theme-toggle:active,
+html[data-theme="light"] .protected-header .protected-account__identity:active,
+html[data-theme="light"] .protected-header .protected-logout--pill .protected-logout__button:active,
+html[data-theme="light"] .dashboard-stat:active,
+html[data-theme="light"] .dashboard-quick-action:active,
+html[data-theme="light"] .dashboard-view-toggle button:active {
+  box-shadow: var(--neo-inset-sm);
+  transform: translateY(1px);
+}
+
+html[data-theme="light"] .dashboard-new-booking:active {
+  box-shadow: var(--neo-inset-sm);
+  transform: translateY(1px) scale(0.99);
+}
+
+html[data-theme="light"] :is(.protected-sidebar__navigation a, .protected-sidebar__account, .protected-header button, .protected-header__search input, .dashboard-stat__link, .dashboard-quick-action, .dashboard-new-booking, .dashboard-view-toggle button):focus-visible {
+  outline: 3px solid rgb(217 115 13 / 62%);
+  outline-offset: 3px;
+}
