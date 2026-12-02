@@ -106,7 +106,72 @@ html[data-theme="dark"] .protected-sidebar__account-copy { display: grid; min-wi
 html[data-theme="dark"] .protected-sidebar__account-copy strong { font-size: 14px; font-weight: 800; }
 html[data-theme="dark"] .protected-sidebar__account-copy small { color: var(--neo-sub); font-size: 11.5px; font-weight: 700; }
 html[data-theme="dark"] .protected-sidebar__account > svg { width: 16px; height: 16px; color: var(--neo-nav); }
-html[data-theme="dark"] .protected-header__search,
+html[data-theme="dark"] .protected-shell:has(.dashboard-page) .protected-header {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  display: flex;
+  min-width: 0;
+  min-height: 64px;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 28px;
+  border: 0;
+  background: var(--neo-canvas);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-theme="dark"] .protected-header__title { display: flex; min-width: 0; align-items: center; gap: 8px; margin: 0; color: var(--neo-sub); font-size: 15px; font-weight: 700; white-space: nowrap; }
+html[data-theme="dark"] .protected-header__title strong { color: var(--neo-ink); font-weight: 800; }
+html[data-theme="dark"] .protected-header__search { display: none; }
+html[data-theme="dark"] .protected-header__actions { display: flex; flex: 0 0 auto; align-items: center; gap: 12px; margin-inline-start: auto; }
+html[data-theme="dark"] .protected-header__control-capsule { display: contents; }
+html[data-theme="dark"] .protected-theme-control { height: 48px; margin: 0; }
+html[data-theme="dark"] .protected-header .protected-theme-control .ui-theme-toggle,
+html[data-theme="dark"] .protected-header .protected-account__identity,
+html[data-theme="dark"] .protected-header .protected-logout--pill .protected-logout__button {
+  display: grid;
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  min-height: 48px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--neo-card-gradient);
+  box-shadow: var(--neo-raise-sm);
+  color: var(--neo-nav);
+  transition: transform 150ms ease, box-shadow 150ms ease, color 150ms ease;
+}
+html[data-theme="dark"] .protected-header .protected-theme-control .ui-theme-toggle svg { width: 20px; height: 20px; }
+html[data-theme="dark"] .protected-header .protected-account__menu { position: relative; height: 48px; }
+html[data-theme="dark"] .protected-header .protected-account__identity { cursor: pointer; }
+html[data-theme="dark"] .protected-header .protected-account__avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--neo-logo-gradient); box-shadow: none; color: white; font-size: 15px; font-weight: 800; }
+html[data-theme="dark"] .protected-header .protected-account__name,
+html[data-theme="dark"] .protected-header .protected-account__chevron,
+html[data-theme="dark"] .protected-header .protected-logout__label { display: none; }
+html[data-theme="dark"] .protected-header .protected-logout__content { display: grid; place-items: center; }
+html[data-theme="dark"] .protected-header .protected-logout__content svg { width: 20px; height: 20px; }
+html[data-theme="dark"] .protected-header .protected-theme-control .ui-theme-toggle:not(:disabled):hover,
+html[data-theme="dark"] .protected-header .protected-account__identity:hover,
+html[data-theme="dark"] .protected-header .protected-logout--pill .protected-logout__button:not(:disabled):hover { border: 0; background: var(--neo-card-gradient); box-shadow: var(--neo-raise-sm); color: var(--neo-orange); transform: translateY(-1px); }
+@media (max-width: 1023px) {
+  html[data-theme="dark"] .protected-header { gap: 12px; padding-inline: 22px; }
+  html[data-theme="dark"] .protected-menu-button { display: grid; width: 42px; height: 42px; flex: 0 0 42px; align-content: center; justify-items: center; gap: 4px; padding: 0; border: 0; border-radius: 50%; background: var(--neo-card-gradient); box-shadow: var(--neo-raise-sm); }
+  html[data-theme="dark"] .protected-menu-button span { width: 16px; height: 2px; border-radius: 2px; background: var(--neo-nav); }
+}
+@media (max-width: 639px) {
+  html[data-theme="dark"] .protected-header { min-height: 60px; flex-wrap: nowrap; gap: 10px; padding: 6px 14px; }
+  html[data-theme="dark"] .protected-header__title { overflow: hidden; font-size: 12px; text-overflow: ellipsis; }
+  html[data-theme="dark"] .protected-header__title > span:first-child { display: none; }
+  html[data-theme="dark"] .protected-header__actions { gap: 8px; }
+  html[data-theme="dark"] .protected-header .protected-theme-control .ui-theme-toggle,
+  html[data-theme="dark"] .protected-header .protected-account__identity,
+  html[data-theme="dark"] .protected-header .protected-logout--pill .protected-logout__button { width: 42px; min-width: 42px; height: 42px; min-height: 42px; }
+  html[data-theme="dark"] .protected-theme-control { height: 42px; }
+}
 html[data-theme="dark"] .dashboard-hero__actions { display: none; }
 html[data-theme="dark"] .dashboard-hero {
   display: grid;
