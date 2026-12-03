@@ -1,8 +1,10 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
+import type { BookingsListDto } from './bookings-list.dto.js';
 import type { StudentsListDto } from '../students/students-list.dto.js';
 import type { ApproveBookingDto } from './approve-booking.dto.js';
 import type { AllocationEventDto, TransferAllocationDto } from './allocation-event.dto.js';
+import type { AllocateRoomDto } from './allocate-room.dto.js';
 import { localDateStart } from './booking-date.js';
 
 type BookingRoleAssignment = {
@@ -15,7 +17,39 @@ type BookingRoleAssignment = {
 export class BookingsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async listForUser(userId: string, pagination: StudentsListDto) {
+  async allocateForUser(userId: string, input: AllocateRoomDto) {
+    const scope = await this.getOrganizationScope(userId);
+    try {
+      return await this.prisma.$transaction(async (transaction) => {
+        const student = await transaction.student.findFirst({
+          where: { id: input.studentId, archivedAt: null, status: 'ACTIVE', organization: { archivedAt: null, ...(scope.globalAccess ? {} : { id: { in: scope.organizationIds } }) } },
+          select: { id: true, organizationId: true, organization: { select: { timezone: true } } },
+        });
+        if (!student) throw new NotFoundException('Active student not found');
+        const bed = await transaction.bed.findFirst({
+          where: { id: input.bedId, isActive: true, room: { archivedAt: null, floor: { building: { hostel: { archivedAt: null, organizationId: student.organizationId, organization: { archivedAt: null } } } } } },
+          select: { id: true },
+        });
+        if (!bed) throw new NotFoundException('Available bed not found in the student\'s organization');
+        const startsAt = localDateStart(input.startsAt, student.organization.timezone);
+        const booking = await transaction.booking.create({
+          data: { studentId: student.id, requestedFrom: startsAt, status: 'APPROVED', ...(input.notes ? { notes: input.notes } : {}) },
+          select: { id: true, studentId: true, requestedFrom: true, requestedUntil: true, status: true, notes: true, createdAt: true },
+        });
+        const allocation = await transaction.bedAllocation.create({
+          data: { bookingId: booking.id, studentId: student.id, bedId: bed.id, startsAt },
+          select: { id: true, bedId: true, startsAt: true, endsAt: true, status: true },
+        });
+        return { ...booking, allocation };
+      });
+    } catch (error) {
+      if (error instanceof ConflictException || error instanceof NotFoundException || error instanceof ForbiddenException) throw error;
+      if (isAllocationOverlapError(error) || isUniqueConflict(error)) throw new ConflictException('This room or student already has an active allocation');
+      throw error;
+    }
+  }
+
+  async listForUser(userId: string, pagination: BookingsListDto) {
     const assignments = await this.prisma.userRole.findMany({
       where: { userId, role: { name: { in: ['SUPER_ADMIN', 'HOSTEL_ADMIN'] } } },
       select: { organizationId: true, hostelId: true, role: { select: { name: true } } },
@@ -33,8 +67,7 @@ export class BookingsService {
       throw new ForbiddenException('Booking review is not assigned to this account');
     }
 
-    const rows = await this.prisma.booking.findMany({
-      where: {
+    const scopeWhere = {
         student: {
           archivedAt: null,
           organization: {
@@ -42,7 +75,30 @@ export class BookingsService {
             ...(globalAccess ? {} : { id: { in: organizationIds } }),
           },
         },
-      },
+      };
+    const where = {
+      ...scopeWhere,
+      ...(pagination.status === 'active' ? { status: 'APPROVED' as const } : {}),
+      ...(pagination.status === 'upcoming' ? { status: { in: ['REQUESTED', 'APPROVED'] as ('REQUESTED' | 'APPROVED')[] } } : {}),
+      ...(pagination.status === 'completed' ? { status: 'FULFILLED' as const } : {}),
+      ...(pagination.status === 'cancelled' ? { status: { in: ['CANCELLED', 'REJECTED'] as ('CANCELLED' | 'REJECTED')[] } } : {}),
+      ...(pagination.hostelId ? { allocations: { some: { bed: { room: { floor: { building: { hostelId: pagination.hostelId } } } } } } } : {}),
+      ...(pagination.search ? { OR: [
+        { student: { studentNumber: { contains: pagination.search, mode: 'insensitive' as const } } },
+        { allocations: { some: { bed: { room: { number: { contains: pagination.search, mode: 'insensitive' as const } } } } } },
+        { AND: pagination.search.split(/\s+/).filter(Boolean).map((term) => ({ OR: [
+          { student: { firstName: { contains: term, mode: 'insensitive' as const } } },
+          { student: { lastName: { contains: term, mode: 'insensitive' as const } } },
+        ] })) },
+      ] } : {}),
+      ...(pagination.status === 'upcoming' || pagination.dateFrom || pagination.dateTo ? { requestedFrom: {
+        ...(pagination.status === 'upcoming' ? { gt: startOfToday() } : {}),
+        ...(pagination.dateFrom ? { gte: new Date(`${pagination.dateFrom}T00:00:00.000Z`) } : {}),
+        ...(pagination.dateTo ? { lt: new Date(`${addDays(pagination.dateTo, 1)}T00:00:00.000Z`) } : {}),
+      } } : {}),
+    };
+    const rows = await this.prisma.booking.findMany({
+      where,
       select: {
         id: true,
         requestedFrom: true,
@@ -59,17 +115,51 @@ export class BookingsService {
             organization: { select: { id: true, name: true } },
           },
         },
+        allocations: {
+          orderBy: [{ startsAt: 'desc' }, { id: 'asc' }],
+          take: 1,
+          select: {
+            id: true, startsAt: true, endsAt: true, endedAt: true, status: true,
+            bed: {
+              select: {
+                room: {
+                  select: {
+                    number: true,
+                    floor: {
+                      select: {
+                        number: true,
+                        building: { select: { hostel: { select: { id: true, name: true } } } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       skip: (pagination.page - 1) * pagination.pageSize,
       take: pagination.pageSize + 1,
     });
     const hasMore = rows.length > pagination.pageSize;
+    const [total, active, upcoming, completed, hostels] = await Promise.all([
+      this.prisma.booking.count({ where: scopeWhere }),
+      this.prisma.booking.count({ where: { ...scopeWhere, status: 'APPROVED' } }),
+      this.prisma.booking.count({ where: { ...scopeWhere, status: { in: ['REQUESTED', 'APPROVED'] }, requestedFrom: { gt: startOfToday() } } }),
+      this.prisma.booking.count({ where: { ...scopeWhere, status: 'FULFILLED' } }),
+      this.prisma.hostel.findMany({
+        where: { archivedAt: null, organization: { archivedAt: null, ...(globalAccess ? {} : { id: { in: organizationIds } }) } },
+        select: { id: true, name: true }, orderBy: { name: 'asc' },
+      }),
+    ]);
     return {
       bookings: rows.slice(0, pagination.pageSize),
       page: pagination.page,
       pageSize: pagination.pageSize,
       hasMore,
+      stats: { total, active, upcoming, completed },
+      hostels,
     };
   }
 
@@ -263,6 +353,70 @@ export class BookingsService {
     return { id: booking.id, status: 'REJECTED' as const };
   }
 
+  async cancelForUser(userId: string, bookingId: string) {
+    const scope = await this.getOrganizationScope(userId);
+    return this.prisma.$transaction(async (transaction) => {
+      const booking = await transaction.booking.findFirst({
+        where: {
+          id: bookingId,
+          student: {
+            archivedAt: null,
+            organization: { archivedAt: null, ...(scope.globalAccess ? {} : { id: { in: scope.organizationIds } }) },
+          },
+        },
+        select: {
+          id: true,
+          status: true,
+          allocations: { where: { status: 'ACTIVE', endedAt: null }, select: { id: true } },
+        },
+      });
+      if (!booking) throw new NotFoundException('Booking not found');
+      if (booking.status !== 'APPROVED' || booking.allocations.length === 0) {
+        throw new ConflictException('Only an active stay can be cancelled');
+      }
+      const allocationIds = booking.allocations.map(({ id }) => id);
+      const updated = await transaction.bedAllocation.updateMany({
+        where: { id: { in: allocationIds }, status: 'ACTIVE', endedAt: null },
+        data: { status: 'CANCELLED' },
+      });
+      if (updated.count !== allocationIds.length) throw new ConflictException('The active stay has already changed');
+      const bookingUpdated = await transaction.booking.updateMany({
+        where: { id: booking.id, status: 'APPROVED' },
+        data: { status: 'CANCELLED' },
+      });
+      if (bookingUpdated.count !== 1) throw new ConflictException('The booking has already changed');
+      return { id: booking.id, status: 'CANCELLED' as const };
+    });
+  }
+
+  async deleteForUser(userId: string, bookingId: string) {
+    const scope = await this.getOrganizationScope(userId);
+    return this.prisma.$transaction(async (transaction) => {
+      const booking = await transaction.booking.findFirst({
+        where: {
+          id: bookingId,
+          student: {
+            archivedAt: null,
+            organization: { archivedAt: null, ...(scope.globalAccess ? {} : { id: { in: scope.organizationIds } }) },
+          },
+        },
+        select: { id: true, status: true, allocations: { select: { id: true } } },
+      });
+      if (!booking) throw new NotFoundException('Booking not found');
+      if (!['FULFILLED', 'REJECTED', 'CANCELLED'].includes(booking.status)) {
+        throw new ConflictException('Only completed or cancelled bookings can be deleted');
+      }
+      const allocationIds = booking.allocations.map(({ id }) => id);
+      if (allocationIds.length) {
+        await transaction.checkOut.deleteMany({ where: { allocationId: { in: allocationIds } } });
+        await transaction.checkIn.deleteMany({ where: { allocationId: { in: allocationIds } } });
+        await transaction.bedAllocation.deleteMany({ where: { id: { in: allocationIds } } });
+      }
+      await transaction.booking.delete({ where: { id: booking.id } });
+      return { id: booking.id, status: 'deleted' as const };
+    });
+  }
+
   async checkInForUser(userId: string, allocationId: string, input: AllocationEventDto) {
     const scope = await this.getOrganizationScope(userId);
     try {
@@ -284,11 +438,17 @@ export class BookingsService {
     const scope = await this.getOrganizationScope(userId);
     const where = { id: allocationId, status: 'ACTIVE' as const, endedAt: null, student: { archivedAt: null, organization: { archivedAt: null, ...(scope.globalAccess ? {} : { id: { in: scope.organizationIds } }) } } };
     return this.prisma.$transaction(async (transaction) => {
-      const allocation = await transaction.bedAllocation.findFirst({ where, select: { id: true } });
+      const allocation = await transaction.bedAllocation.findFirst({ where, select: { id: true, bookingId: true } });
       if (!allocation) throw new NotFoundException('Active allocation not found');
       const checkedOutAt = new Date();
       const updated = await transaction.bedAllocation.updateMany({ where, data: { endedAt: checkedOutAt, status: 'COMPLETED' } });
       if (updated.count !== 1) throw new ConflictException('Allocation has already ended');
+      if (allocation.bookingId) {
+        await transaction.booking.updateMany({
+          where: { id: allocation.bookingId, status: 'APPROVED' },
+          data: { status: 'FULFILLED', requestedUntil: new Date(Date.UTC(checkedOutAt.getUTCFullYear(), checkedOutAt.getUTCMonth(), checkedOutAt.getUTCDate())) },
+        });
+      }
       return transaction.checkOut.create({ data: { allocationId, checkedOutAt, notes: input.notes }, select: { id: true, allocationId: true, checkedOutAt: true, notes: true } });
     });
   }
@@ -363,4 +523,15 @@ function isAllocationOverlapError(error: unknown) {
 
 function isUniqueConflict(error: unknown) {
   return typeof error === 'object' && error !== null && 'code' in error && (error as { code?: unknown }).code === 'P2002';
+}
+
+function startOfToday() {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+function addDays(date: string, days: number) {
+  const value = new Date(`${date}T00:00:00.000Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
 }

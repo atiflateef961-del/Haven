@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { StatIcon } from "@/components/ui/stat-icon";
@@ -12,11 +13,12 @@ function isMessScheduleMutation(value: unknown): value is MessScheduleMutation {
   if (typeof value !== "object" || value === null) return false;
   const record = value as Record<string, unknown>;
   return typeof record.id === "string" && typeof record.hostelId === "string" &&
+    typeof record.dayOfWeek === "number" && Number.isInteger(record.dayOfWeek) && record.dayOfWeek >= 1 && record.dayOfWeek <= 7 &&
     ["BREAKFAST", "LUNCH", "DINNER", "SNACK"].includes(String(record.mealType)) &&
     typeof record.startsAt === "string" && Number.isFinite(Date.parse(record.startsAt)) &&
     typeof record.endsAt === "string" && Number.isFinite(Date.parse(record.endsAt)) &&
     Date.parse(record.endsAt) > Date.parse(record.startsAt) &&
-    (record.menu === null || typeof record.menu === "string");
+    (record.menu === null || typeof record.menu === "string") && (record.notes === null || typeof record.notes === "string");
 }
 
 function isMealAttendance(value: unknown): value is { id: string; studentId: string; messScheduleId: string; attendedAt: string } {
@@ -35,6 +37,8 @@ export function MessManagement({ initialSchedules, hostels, students }: {
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [dayOfWeek, setDayOfWeek] = useState(1);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const hasDemoSchedules = schedules.some((schedule) => demoMessSchedules.some((demoSchedule) => demoSchedule.id === schedule.id));
   const demoAttendanceCount = schedules.reduce((total, schedule) => total + schedule.attendance.length, 0);
   const demoAttendancePossible = schedules.reduce((total, schedule) => total + students.filter((student) => student.hostelIds.includes(schedule.hostelId)).length, 0);
@@ -47,9 +51,22 @@ export function MessManagement({ initialSchedules, hostels, students }: {
     const form = new FormData(formElement);
     const hostelId = String(form.get("hostelId") ?? "");
     const mealType = String(form.get("mealType") ?? "");
-    const startsAtMs = new Date(String(form.get("startsAt") ?? "")).getTime();
-    const endsAtMs = new Date(String(form.get("endsAt") ?? "")).getTime();
-    const menu = String(form.get("menu") ?? "").trim() || null;
+    const dayOfWeek = Number(form.get("dayOfWeek"));
+    const startsTime = String(form.get("startsTime") ?? "");
+    const endsTime = String(form.get("endsTime") ?? "");
+    const dateAtDay = (time: string) => {
+      const date = new Date();
+      const weekday = (date.getDay() + 6) % 7;
+      date.setDate(date.getDate() - weekday + dayOfWeek - 1);
+      const [hours, minutes] = time.split(":").map(Number);
+      date.setHours(hours, minutes, 0, 0);
+      return date.getTime();
+    };
+    const startsAtMs = /^\d{2}:\d{2}$/.test(startsTime) ? dateAtDay(startsTime) : NaN;
+    let endsAtMs = /^\d{2}:\d{2}$/.test(endsTime) ? dateAtDay(endsTime) : NaN;
+    if (endsAtMs <= startsAtMs) endsAtMs += 24 * 60 * 60 * 1000;
+    const menu = String(form.get("menu") ?? "").split(/[\n,]+/).map((item) => item.trim()).filter(Boolean).join(", ") || null;
+    const notes = String(form.get("notes") ?? "").trim() || null;
     if (!hostels.some((hostel) => hostel.id === hostelId) || !["BREAKFAST", "LUNCH", "DINNER", "SNACK"].includes(mealType)) {
       setError("Select an available hostel and meal type.");
       return;
@@ -65,7 +82,7 @@ export function MessManagement({ initialSchedules, hostels, students }: {
       const apiOrigin = apiBaseUrl;
       const response = await fetch(`${apiOrigin}/api/v1/mess-schedules`, {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hostelId, mealType, startsAt, endsAt, menu }),
+        body: JSON.stringify({ hostelId, mealType, dayOfWeek, startsAt, endsAt, menu, notes }),
       });
       if (response.status === 401) { router.replace("/login"); router.refresh(); return; }
       if (response.status === 403 || response.status === 404) { setError("The selected hostel is outside your assigned scope."); return; }
@@ -79,9 +96,9 @@ export function MessManagement({ initialSchedules, hostels, students }: {
         router.refresh();
         return;
       }
-      if (!isMessScheduleMutation(created) || created.hostelId !== hostelId ||
+      if (!isMessScheduleMutation(created) || created.hostelId !== hostelId || created.dayOfWeek !== dayOfWeek ||
         created.mealType !== mealType || Date.parse(created.startsAt) !== startsAtMs ||
-        Date.parse(created.endsAt) !== endsAtMs || created.menu !== menu) {
+        Date.parse(created.endsAt) !== endsAtMs || created.menu !== menu || created.notes !== notes) {
         setError("The meal may have been scheduled, but its details could not be verified. Refresh the page.");
         router.refresh();
         return;
@@ -93,10 +110,10 @@ export function MessManagement({ initialSchedules, hostels, students }: {
         return;
       }
       const newSchedule: MessSchedule = { ...created, hostel: { name: hostel.name }, attendance: [] };
-      setSchedules((current) => [...current, newSchedule].sort((a, b) =>
-        Date.parse(b.startsAt) - Date.parse(a.startsAt) || a.id.localeCompare(b.id)));
+      setSchedules((current) => [...current.filter((item) => !(item.hostelId === hostelId && item.dayOfWeek === dayOfWeek && item.mealType === mealType)), newSchedule]
+        .sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id)));
       formElement.reset();
-      setMessage("Meal schedule published.");
+      setMessage("Menu saved. Existing menu for the same day and meal replaced.");
     } catch { setError("The mess service is unavailable. Try again."); }
     finally { setPendingAction(null); }
   }
@@ -104,14 +121,16 @@ export function MessManagement({ initialSchedules, hostels, students }: {
   async function saveMenu(event: FormEvent<HTMLFormElement>, schedule: MessSchedule) {
     event.preventDefault();
     if (pendingAction) return;
-    const requestedMenu = String(new FormData(event.currentTarget).get("menu") ?? "").trim() || null;
+    const values = new FormData(event.currentTarget);
+    const requestedMenu = String(values.get("menu") ?? "").trim() || null;
+    const requestedNotes = String(values.get("notes") ?? "").trim() || null;
     const action = `menu:${schedule.id}`;
     setPendingAction(action); setError(null); setMessage(null);
     try {
       const apiOrigin = apiBaseUrl;
       const response = await fetch(`${apiOrigin}/api/v1/mess-schedules/${encodeURIComponent(schedule.id)}`, {
         method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ menu: requestedMenu }),
+        body: JSON.stringify({ menu: requestedMenu, notes: requestedNotes }),
       });
       if (response.status === 401) { router.replace("/login"); router.refresh(); return; }
       if (response.status === 403 || response.status === 404) { setError("This meal is outside your assigned hostel scope. The schedule list has been refreshed."); router.refresh(); return; }
@@ -125,7 +144,7 @@ export function MessManagement({ initialSchedules, hostels, students }: {
         return;
       }
       if (!isMessScheduleMutation(updated) || updated.id !== schedule.id ||
-        updated.hostelId !== schedule.hostelId || updated.menu !== requestedMenu ||
+        updated.hostelId !== schedule.hostelId || updated.menu !== requestedMenu || updated.notes !== requestedNotes ||
         Date.parse(updated.startsAt) !== Date.parse(schedule.startsAt) ||
         Date.parse(updated.endsAt) !== Date.parse(schedule.endsAt) || updated.mealType !== schedule.mealType) {
         setError("The menu was saved, but its details could not be verified. Refresh the page.");
@@ -181,16 +200,31 @@ export function MessManagement({ initialSchedules, hostels, students }: {
     finally { setPendingAction(null); }
   }
 
+  function openCreateForm(day: number) {
+    setDayOfWeek(day);
+    setIsCreateOpen(true);
+    requestAnimationFrame(() => document.querySelector("#mess-menu-form")?.scrollIntoView({ behavior: "smooth", block: "center" }));
+  }
+
   return <>
-    {hasDemoSchedules ? <p className="demo-record-note">Demo schedules · read only</p> : hostels.length === 0 ? <p role="status">No active hostels are available in your assigned scope for meal scheduling.</p> : <form className="operations-form" onSubmit={createSchedule}>
-      <h2>Schedule a meal</h2>
+    {hasDemoSchedules ? <p className="demo-record-note">Demo schedules · read only</p> : null}
+    {!hasDemoSchedules && isCreateOpen ? hostels.length === 0 ? <section id="mess-menu-form" className="operations-form" aria-labelledby="mess-menu-form-title">
+      <h2 id="mess-menu-form-title">Add menu</h2>
+      <p role="status">There are no active hostels in your assigned scope, so a menu cannot be scheduled yet.</p>
+      <p><Link href="/hostels">Add a hostel or ask an administrator to assign one to your account.</Link></p>
+      <Button type="button" variant="secondary" onClick={() => setIsCreateOpen(false)}>Close</Button>
+    </section> : <form id="mess-menu-form" className="operations-form" onSubmit={createSchedule}>
+      <h2 id="mess-menu-form-title">Add menu</h2>
       <label>Hostel<select className="ui-field__control ui-field__control--md" name="hostelId" required defaultValue="" disabled={pendingAction !== null}><option value="" disabled>Select hostel</option>{hostels.map((hostel) => <option key={hostel.id} value={hostel.id}>{hostel.name}</option>)}</select></label>
-      <label>Meal<select className="ui-field__control ui-field__control--md" name="mealType" required defaultValue="BREAKFAST" disabled={pendingAction !== null}><option value="BREAKFAST">Breakfast</option><option value="LUNCH">Lunch</option><option value="DINNER">Dinner</option><option value="SNACK">Snack</option></select></label>
-      <label>Starts<input className="ui-field__control ui-field__control--md" type="datetime-local" name="startsAt" required disabled={pendingAction !== null} /></label>
-      <label>Ends<input className="ui-field__control ui-field__control--md" type="datetime-local" name="endsAt" required disabled={pendingAction !== null} /></label>
-      <label>Menu<textarea className="ui-field__control ui-field__control--md" name="menu" maxLength={2000} rows={3} disabled={pendingAction !== null} /></label>
-      <Button type="submit" loading={pendingAction === "create"} loadingLabel="Publishing meal" disabled={pendingAction !== null}>Publish menu</Button>
-    </form>}
+      <label>Day *<select className="ui-field__control ui-field__control--md" name="dayOfWeek" value={dayOfWeek} onChange={(event) => setDayOfWeek(Number(event.currentTarget.value))} disabled={pendingAction !== null}>{["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"].map((day,index) => <option value={index+1} key={day}>{day}</option>)}</select></label>
+      <label>Meal *<select className="ui-field__control ui-field__control--md" name="mealType" required defaultValue="BREAKFAST" disabled={pendingAction !== null}><option value="BREAKFAST">Breakfast</option><option value="LUNCH">Lunch</option><option value="SNACK">Snacks</option><option value="DINNER">Dinner</option></select></label>
+      <label>Serving time from *<input className="ui-field__control ui-field__control--md" type="time" name="startsTime" required defaultValue="08:00" disabled={pendingAction !== null} /></label>
+      <label>Serving time to *<input className="ui-field__control ui-field__control--md" type="time" name="endsTime" required defaultValue="08:30" disabled={pendingAction !== null} /></label>
+      <label>Food items *<textarea className="ui-field__control ui-field__control--md" name="menu" maxLength={2000} rows={3} required placeholder="Separate food items with commas or new lines" disabled={pendingAction !== null} /></label>
+      <label>Notes<textarea className="ui-field__control ui-field__control--md" name="notes" maxLength={1000} rows={2} disabled={pendingAction !== null} /></label>
+      <Button type="submit" loading={pendingAction === "create"} loadingLabel="Saving menu" disabled={pendingAction !== null}>Save menu</Button>
+      <Button type="button" variant="secondary" disabled={pendingAction !== null} onClick={() => setIsCreateOpen(false)}>Cancel</Button>
+    </form> : null}
     {error ? <p role="alert">{error}</p> : null}{message ? <p role="status">{message}</p> : null}
     {hasDemoSchedules ? <dl className="demo-operation-kpis" aria-label="Demo meal service totals">
       <div><StatIcon name="meal-schedule" /><dt>Meals scheduled</dt><dd>{schedules.length}</dd></div>
@@ -198,6 +232,11 @@ export function MessManagement({ initialSchedules, hostels, students }: {
       <div><StatIcon name="meal-attendance" /><dt>Attendance</dt><dd>{demoAttendanceCount}</dd></div>
       <div><StatIcon name="meal-rate" /><dt>Attendance rate</dt><dd>{demoAttendanceRate}%</dd></div>
     </dl> : null}
+    <h2>Weekly menu</h2>
+    <div className="mess-week-view">{["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"].map((day, index) => {
+      const daySchedules = schedules.filter((schedule) => schedule.dayOfWeek === index + 1).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+      return <section key={day} className="mess-week-view__day"><h3>{day}</h3>{daySchedules.length === 0 ? <p>No menu added for this day — <button type="button" className="inline-link-button" disabled={hasDemoSchedules} onClick={() => openCreateForm(index + 1)}>Add menu</button></p> : <ul>{daySchedules.map((schedule) => <li key={schedule.id}><strong>{schedule.mealType === "SNACK" ? "Snacks" : schedule.mealType}</strong> · {schedule.hostel.name}<ul className="mess-food-tags">{(schedule.menu ?? "").split(/[,\n]+/).map((food) => food.trim()).filter(Boolean).map((food, foodIndex) => <li key={`${foodIndex}-${food}`}>{food}</li>)}</ul>{schedule.notes ? <p>{schedule.notes}</p> : null}</li>)}</ul>}</section>;
+    })}</div>
     <h2>Scheduled meals</h2>
     {schedules.length === 0 ? <p>No meals are scheduled.</p> : <ul className="operations-record-list">{schedules.map((schedule) => {
       const scheduleStudents = students.filter((student) => student.hostelIds.includes(schedule.hostelId));
@@ -206,8 +245,8 @@ export function MessManagement({ initialSchedules, hostels, students }: {
       const attendancePending = pendingAction === `attendance:${schedule.id}`;
       const menuPending = pendingAction === `menu:${schedule.id}`;
       return <li key={schedule.id}>
-        <div><h3>{schedule.mealType} Â· {schedule.hostel.name}</h3><p><time dateTime={schedule.startsAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(schedule.startsAt))}</time> to <time dateTime={schedule.endsAt}>{new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(new Date(schedule.endsAt))}</time></p></div>
-        {!hasDemoSchedules ? <form className="operations-inline-form" onSubmit={(event) => saveMenu(event, schedule)}><label>Menu<textarea className="ui-field__control ui-field__control--md" name="menu" defaultValue={schedule.menu ?? ""} maxLength={2000} rows={2} disabled={pendingAction !== null} /></label><Button type="submit" variant="secondary" size="sm" loading={menuPending} loadingLabel="Saving menu" disabled={pendingAction !== null}>Save menu</Button></form> : <p>{schedule.menu}</p>}
+        <div><h3>{schedule.mealType} Â· {schedule.hostel.name}</h3><p><time dateTime={schedule.startsAt}>{new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(schedule.startsAt))}</time> to <time dateTime={schedule.endsAt}>{new Intl.DateTimeFormat("en", { timeStyle: "short", timeZone: "UTC" }).format(new Date(schedule.endsAt))}</time></p></div>
+        {!hasDemoSchedules ? <form className="operations-inline-form" onSubmit={(event) => saveMenu(event, schedule)}><label>Food items<textarea className="ui-field__control ui-field__control--md" name="menu" defaultValue={schedule.menu ?? ""} maxLength={2000} rows={2} disabled={pendingAction !== null} /></label><label>Notes<textarea className="ui-field__control ui-field__control--md" name="notes" defaultValue={schedule.notes ?? ""} maxLength={1000} rows={2} disabled={pendingAction !== null} /></label><Button type="submit" variant="secondary" size="sm" loading={menuPending} loadingLabel="Saving menu" disabled={pendingAction !== null}>Save menu</Button></form> : <p>{schedule.menu}</p>}
         <p>{schedule.attendance.length} students marked present</p>
         {hasDemoSchedules ? null : scheduleStudents.length === 0 ? <p>No active residents are available for this hostel.</p> : remainingStudents.length === 0 ? <p>All active residents are marked present.</p> : <form className="operations-inline-form" onSubmit={(event) => markAttendance(event, schedule, remainingStudents)}><label>Student<select className="ui-field__control ui-field__control--md" name="studentId" defaultValue="" required disabled={pendingAction !== null}><option value="" disabled>Select resident</option>{remainingStudents.map((student) =>
           <option key={student.id} value={student.id}>{student.firstName} {student.lastName} Â· {student.studentNumber}</option>,

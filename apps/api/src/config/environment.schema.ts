@@ -4,7 +4,9 @@ import { isAbsolute } from 'node:path';
 
 export const environmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
+  API_PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
+  WEB_PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
+  WEB_HOST: z.string().trim().min(1).default('localhost'),
   DATABASE_URL: z
     .string()
     .url()

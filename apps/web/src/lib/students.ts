@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { getApiBaseUrl } from "./api-base-url";
 
 export type Student = {
   id: string;
@@ -14,11 +15,18 @@ export type Student = {
   educationProgram: string | null;
   educationYear: string | null;
   gender?: "Male" | "Female" | "Other" | null;
+  fatherName?: string | null;
+  nationalId?: string | null;
+  homeAddress?: string | null;
+  bio?: string | null;
   status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "GRADUATED";
   createdAt: string;
 };
 
-export type StudentSelfProfile = Omit<Student, "createdAt">;
+export type StudentSelfProfile = Omit<Student, "createdAt"> & {
+  hostelPreference: string | null;
+  roomPreference: string | null;
+};
 
 export type StudentSelfProfileResult =
   | { status: "ok"; profile: StudentSelfProfile }
@@ -35,7 +43,9 @@ export type StudentPageResult =
     }
   | { status: "forbidden" | "unavailable" };
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+function getApiUrl() {
+  return getApiBaseUrl();
+}
 
 function isStudent(value: unknown): value is Student {
   if (typeof value !== "object" || value === null) return false;
@@ -55,13 +65,16 @@ function isStudent(value: unknown): value is Student {
     typeof record.createdAt === "string" && Number.isFinite(Date.parse(record.createdAt));
 }
 
-export async function getStudents(page: number): Promise<StudentPageResult> {
+export async function getStudents(page: number, search = "", status = ""): Promise<StudentPageResult> {
   const session = (await cookies()).get("hms_session")?.value;
   if (!session) redirect("/login");
 
   let response: Response;
   try {
-    response = await fetch(`${apiUrl}/api/v1/students?page=${page}&pageSize=25`, {
+    const query = new URLSearchParams({ page: String(page), pageSize: "25" });
+    if (search) query.set("search", search);
+    if (status) query.set("status", status);
+    response = await fetch(`${getApiUrl()}/api/v1/students?${query}`, {
       headers: { Cookie: `hms_session=${encodeURIComponent(session)}` },
       cache: "no-store",
     });
@@ -110,6 +123,8 @@ function isStudentSelfProfile(value: unknown): value is StudentSelfProfile {
     (record.educationInstitution === null || typeof record.educationInstitution === "string") &&
     (record.educationProgram === null || typeof record.educationProgram === "string") &&
     (record.educationYear === null || typeof record.educationYear === "string") &&
+    (record.hostelPreference === null || typeof record.hostelPreference === "string") &&
+    (record.roomPreference === null || typeof record.roomPreference === "string") &&
     ["ACTIVE", "INACTIVE", "SUSPENDED", "GRADUATED"].includes(String(record.status));
 }
 
@@ -119,7 +134,7 @@ export async function getMyStudentProfile(): Promise<StudentSelfProfileResult> {
 
   let response: Response;
   try {
-    response = await fetch(`${apiUrl}/api/v1/students/me`, {
+    response = await fetch(`${getApiUrl()}/api/v1/students/me`, {
       headers: { Cookie: `hms_session=${encodeURIComponent(session)}` },
       cache: "no-store",
     });

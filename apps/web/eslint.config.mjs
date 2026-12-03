@@ -15,6 +15,7 @@ export default defineConfig([
   reactHooks.configs.flat.recommended,
   globalIgnores([
     ".next/**",
+    ".next-*/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

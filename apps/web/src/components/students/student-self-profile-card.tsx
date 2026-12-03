@@ -10,12 +10,14 @@ import type { StudentSelfProfile } from "@/lib/students";
 import { RoomHistoryPanel } from "@/components/students/room-history-panel";
 import { StudentBookingsPanel } from "@/components/students/student-bookings-panel";
 
-function isStudentContactUpdate(value: unknown): value is Pick<StudentSelfProfile, "id" | "email" | "phone"> {
+function isStudentContactUpdate(value: unknown): value is Pick<StudentSelfProfile, "id" | "email" | "phone" | "hostelPreference" | "roomPreference"> {
   if (typeof value !== "object" || value === null) return false;
   const record = value as Record<string, unknown>;
   return typeof record.id === "string" &&
     (record.email === null || typeof record.email === "string") &&
-    (record.phone === null || typeof record.phone === "string");
+    (record.phone === null || typeof record.phone === "string") &&
+    (record.hostelPreference === null || typeof record.hostelPreference === "string") &&
+    (record.roomPreference === null || typeof record.roomPreference === "string");
 }
 
 export function StudentSelfProfileCard({ profile }: { profile: StudentSelfProfile }) {
@@ -31,9 +33,13 @@ export function StudentSelfProfileCard({ profile }: { profile: StudentSelfProfil
     const values = new FormData(event.currentTarget);
     const email = String(values.get("email") ?? "").trim();
     const phone = String(values.get("phone") ?? "").trim();
+    const hostelPreference = String(values.get("hostelPreference") ?? "").trim();
+    const roomPreference = String(values.get("roomPreference") ?? "").trim();
     const expectedEmail = email.toLowerCase() || null;
     const expectedPhone = phone || null;
-    const payload = { email: expectedEmail, phone: expectedPhone };
+    const expectedHostelPreference = hostelPreference || null;
+    const expectedRoomPreference = roomPreference || null;
+    const payload = { email: expectedEmail, phone: expectedPhone, hostelPreference: expectedHostelPreference, roomPreference: expectedRoomPreference };
 
     setPending(true);
     setError(null);
@@ -73,7 +79,8 @@ export function StudentSelfProfileCard({ profile }: { profile: StudentSelfProfil
         return;
       }
       if (!isStudentContactUpdate(updated) || updated.id !== profile.id ||
-        updated.email !== expectedEmail || updated.phone !== expectedPhone) {
+        updated.email !== expectedEmail || updated.phone !== expectedPhone ||
+        updated.hostelPreference !== expectedHostelPreference || updated.roomPreference !== expectedRoomPreference) {
         setEditing(false);
         setError("Your details may have been saved, but the response could not be verified. Refresh the page.");
         router.refresh();
@@ -98,19 +105,23 @@ export function StudentSelfProfileCard({ profile }: { profile: StudentSelfProfil
         </div>
       </div>
       {!editing ? (
-        <dl>
+        <dl id="hostel-preferences">
           <div><dt>Email</dt><dd>{profile.email ?? "Not provided"}</dd></div>
           <div><dt>Phone</dt><dd>{profile.phone ?? "Not provided"}</dd></div>
           <div><dt>Date of birth</dt><dd>{profile.dateOfBirth ? new Date(profile.dateOfBirth).toLocaleDateString("en", { dateStyle: "medium", timeZone: "UTC" }) : "Not provided"}</dd></div>
           <div><dt>Institution</dt><dd>{profile.educationInstitution ?? "Not provided"}</dd></div>
           <div><dt>Program</dt><dd>{profile.educationProgram ?? "Not provided"}</dd></div>
           <div><dt>Year of study</dt><dd>{profile.educationYear ?? "Not provided"}</dd></div>
+          <div><dt>Hostel preference</dt><dd>{profile.hostelPreference ?? "Not provided"}</dd></div>
+          <div><dt>Room preference</dt><dd>{profile.roomPreference ?? "Not provided"}</dd></div>
           <div><dt>Status</dt><dd>{profile.status[0] + profile.status.slice(1).toLowerCase()}</dd></div>
         </dl>
       ) : (
         <form className="student-self-profile__form" onSubmit={saveContacts}>
           <TextField label="Email" name="email" type="email" autoComplete="email" defaultValue={profile.email ?? ""} maxLength={320} disabled={pending} />
           <TextField label="Phone" name="phone" type="tel" autoComplete="tel" defaultValue={profile.phone ?? ""} maxLength={32} disabled={pending} />
+          <TextField label="Hostel preference" name="hostelPreference" defaultValue={profile.hostelPreference ?? ""} maxLength={180} disabled={pending} />
+          <TextField label="Room preference" name="roomPreference" defaultValue={profile.roomPreference ?? ""} maxLength={80} disabled={pending} />
           <p className="student-self-profile__note">Leave a field blank to clear it. Your name, student number, date of birth, educational information, and status are managed by your organization.</p>
           <div className="student-directory-card__actions">
             <Button type="submit" loading={pending} loadingLabel="Saving contact details" disabled={pending}>Save changes</Button>

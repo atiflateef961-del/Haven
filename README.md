@@ -7,10 +7,10 @@ Haven is a multi-tenant hostel management workspace built with Next.js, NestJS, 
 - Node.js 24 or later.
 - pnpm 11.28.0, available through Corepack (`corepack enable`).
 - PostgreSQL 16 or later and a database created for the application.
-- A root `.env` file based on `.env.example`. Required API keys: `DATABASE_URL`, `NODE_ENV`, and `PORT`. `WEB_ORIGIN` is required in production and identifies the allowed browser origin.
+- A root `.env` file based on `.env.example`. Set `DATABASE_URL`, `API_PORT`, and `WEB_PORT`; `API_HOST` and `API_PROTOCOL` define the shared API base URL used by the web app. `WEB_ORIGIN` is required in production and identifies the allowed browser origin.
 - Private document storage: `STUDENT_DOCUMENT_STORAGE_DIR` is required in production and must point to absolute persistent storage outside the web root.
 - Upload malware scanning: `STUDENT_DOCUMENT_SCANNER_PATH` is required in production and must point to an installed ClamAV `clamscan` executable. Development may omit both document settings.
-- API upstream for the Next.js same-origin proxy: `NEXT_PUBLIC_API_URL`; production must set it to the API origin. In development it defaults to `http://localhost:4000`. Browser code calls `/api/...` on the frontend origin; the upstream URL is used by server-side code only.
+- The web API upstream is derived from `API_PROTOCOL`, `API_HOST`, and `API_PORT` (defaults: `http`, `localhost`, and `4000`). Set these same values for both apps; set `API_HOST` to the API hostname reachable from the web server in deployed environments. Browser code calls the same-origin `/api/...` proxy.
 
 Do not commit `.env`, credentials, session secrets, private document files, or production data. The repository does not currently configure an email provider, payment provider, or production `SITE_URL`.
 
@@ -64,14 +64,18 @@ corepack pnpm --filter @hms/api start:dev
 corepack pnpm --filter @hms/web dev
 ```
 
-Open <http://localhost:3000>. The API runs at <http://localhost:4000>; its liveness check is <http://localhost:4000/health/live>. You need a PostgreSQL server and a valid `DATABASE_URL` before starting the backend.
+The default local port map is web dev/prod at `WEB_PORT=3000` and API dev/prod at `API_PORT=4000`. Both commands read root `.env`, `.env.development`, and `.env.production` (app-local env files can override root values). Open `http://localhost:<WEB_PORT>` on this computer. The dev server also prints a LAN address for opening the app from another device on the same network; it listens on all interfaces, while the printed network URL uses the computer's reachable LAN IP (not `0.0.0.0`). The API liveness URL is `http://<API_HOST>:<API_PORT>/health/live`. If a configured port is occupied, the launcher reports the listener and exits safely; add `-- --kill` to stop only a positively identified Haven dev process. Unknown listeners are never killed.
+
+If a previous crash left a Next dev lock, the web launcher clears `apps/web/.next/dev` only after confirming no Haven Next dev process is active. If Windows prevents process inspection, close the verified Haven dev process first, then run `Remove-Item -LiteralPath apps/web/.next/dev -Recurse -Force` from the repo root.
+
+To check an occupied-port failure without starting Next, run `corepack pnpm --filter @hms/web dev` while a listener holds `WEB_PORT`. The guard prints the PID and command line and exits before Next starts. Use `corepack pnpm --filter @hms/web dev -- --kill` only when the holder is a confirmed Haven web dev process.
 
 ## Frontend commands
 
 Run these from the repository root. The web app is in `apps/web` and uses Next.js 16.
 
 ```bash
-# Start the web development server at http://localhost:3000
+# Start the web development server at WEB_PORT (default 3000)
 corepack pnpm --filter @hms/web dev
 
 # Check lint and TypeScript
@@ -90,7 +94,7 @@ Protected pages redirect to `/login` unless an active session cookie is present.
 Run these from the repository root. The repo requires Node 24+.
 
 ```bash
-# Start the Next.js web app at http://localhost:3000
+# Start the Next.js web app at WEB_PORT (default 3000)
 corepack pnpm --filter @hms/web dev
 ```
 
@@ -100,7 +104,7 @@ corepack pnpm --filter @hms/api db:validate
 corepack pnpm --filter @hms/api db:migrate:deploy
 corepack pnpm --filter @hms/api db:generate
 
-# Start the API development server at http://localhost:4000
+# Start the API development server at API_PORT (default 4000)
 corepack pnpm --filter @hms/api start:dev
 
 # Run checks

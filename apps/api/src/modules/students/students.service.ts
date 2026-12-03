@@ -12,6 +12,7 @@ import type { StudentsListDto } from './students-list.dto.js';
 import type { UpdateStudentDto } from './update-student.dto.js';
 import type { CreateGuardianDto, UpdateGuardianDto } from './guardian.dto.js';
 import type { UpdateStudentSelfDto } from './update-student-self.dto.js';
+import type { CreateStudentSelfDto } from './create-student-self.dto.js';
 import { StudentDocumentStorageService } from './student-document-storage.service.js';
 import { StudentDocumentScannerService } from './student-document-scanner.service.js';
 import type { CreateStudentBookingDto } from './create-student-booking.dto.js';
@@ -59,14 +60,81 @@ export class StudentsService {
         email: true,
         phone: true,
         dateOfBirth: true,
+        gender: true,
+        fatherName: true,
+        nationalId: true,
+        homeAddress: true,
+        bio: true,
         educationInstitution: true,
         educationProgram: true,
         educationYear: true,
+        hostelPreference: true,
+        roomPreference: true,
         status: true,
       },
     });
     if (!student) throw new NotFoundException('Student profile not found');
     return student;
+  }
+
+  async createMyProfile(userId: string, input: CreateStudentSelfDto) {
+    const existing = await this.prisma.student.findFirst({
+      where: { userId, archivedAt: null, organization: { archivedAt: null } },
+      select: { id: true },
+    });
+    if (existing) return this.getMyProfile(userId);
+
+    const membership = await this.prisma.membership.findFirst({
+      where: { userId, organization: { archivedAt: null } },
+      orderBy: { joinedAt: 'asc' },
+      select: { organizationId: true },
+    });
+    if (!membership) throw new ForbiddenException('An active organization membership is required to create a student profile');
+
+    try {
+      return await this.prisma.student.create({
+        data: {
+          organizationId: membership.organizationId,
+          userId,
+          studentNumber: `SELF-${userId}`,
+          firstName: input.firstName,
+          lastName: input.lastName,
+          email: input.email.toLowerCase(),
+          phone: input.phone,
+          educationInstitution: input.educationInstitution,
+          educationProgram: input.educationProgram,
+          educationYear: input.educationYear,
+          hostelPreference: input.hostelPreference,
+          roomPreference: input.roomPreference,
+        },
+        select: {
+          id: true,
+          organizationId: true,
+          studentNumber: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+          phone: true,
+          dateOfBirth: true,
+          educationInstitution: true,
+          educationProgram: true,
+          educationYear: true,
+          hostelPreference: true,
+          roomPreference: true,
+          status: true,
+        },
+      });
+    } catch (error) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
+        const linked = await this.prisma.student.findFirst({
+          where: { userId, archivedAt: null, organization: { archivedAt: null } },
+          select: { id: true },
+        });
+        if (linked) return this.getMyProfile(userId);
+        throw new ConflictException('A student profile is already linked to this account');
+      }
+      throw error;
+    }
   }
 
   async createMyBooking(userId: string, input: CreateStudentBookingDto) {
@@ -155,6 +223,8 @@ export class StudentsService {
       data: {
         email: input.email === undefined ? undefined : input.email?.toLowerCase() ?? null,
         phone: input.phone,
+        hostelPreference: input.hostelPreference === undefined ? undefined : input.hostelPreference?.trim() ?? null,
+        roomPreference: input.roomPreference === undefined ? undefined : input.roomPreference?.trim() ?? null,
       },
     });
     if (result.count !== 1) throw new NotFoundException('Student profile not found');
@@ -170,9 +240,16 @@ export class StudentsService {
         email: true,
         phone: true,
         dateOfBirth: true,
+        gender: true,
+        fatherName: true,
+        nationalId: true,
+        homeAddress: true,
+        bio: true,
         educationInstitution: true,
         educationProgram: true,
         educationYear: true,
+        hostelPreference: true,
+        roomPreference: true,
         status: true,
       },
     });
@@ -255,6 +332,13 @@ export class StudentsService {
         archivedAt: null,
         organization: { archivedAt: null },
         ...(globalAccess ? {} : { organizationId: { in: organizationIds } }),
+        ...(pagination.status ? { status: pagination.status } : {}),
+        ...(pagination.search ? { OR: [
+          { firstName: { contains: pagination.search, mode: 'insensitive' } },
+          { lastName: { contains: pagination.search, mode: 'insensitive' } },
+          { phone: { contains: pagination.search } },
+          { studentNumber: { contains: pagination.search, mode: 'insensitive' } },
+        ] } : {}),
       },
       select: {
         id: true,
@@ -265,6 +349,11 @@ export class StudentsService {
         email: true,
         phone: true,
         dateOfBirth: true,
+        gender: true,
+        fatherName: true,
+        nationalId: true,
+        homeAddress: true,
+        bio: true,
         educationInstitution: true,
         educationProgram: true,
         educationYear: true,
@@ -353,6 +442,12 @@ export class StudentsService {
           email: input.email?.toLowerCase(),
           phone: input.phone,
           dateOfBirth: input.dateOfBirth ? new Date(`${input.dateOfBirth}T00:00:00.000Z`) : undefined,
+          gender: input.gender,
+          fatherName: input.guardianName ?? input.fatherName,
+          nationalId: input.nationalId,
+          homeAddress: input.homeAddress,
+          bio: input.bio,
+          ...(input.guardianName && input.guardianPhone ? { guardians: { create: { name: input.guardianName, phone: input.guardianPhone, relationship: 'Guardian' } } } : {}),
           educationInstitution: input.educationInstitution,
           educationProgram: input.educationProgram,
           educationYear: input.educationYear,
@@ -367,6 +462,11 @@ export class StudentsService {
           email: true,
           phone: true,
           dateOfBirth: true,
+          gender: true,
+          fatherName: true,
+          nationalId: true,
+          homeAddress: true,
+          bio: true,
           educationInstitution: true,
           educationProgram: true,
           educationYear: true,
@@ -719,20 +819,47 @@ export class StudentsService {
       organization: { archivedAt: null },
       ...(globalAccess ? {} : { organizationId: { in: organizationIds } }),
     };
-    const archivedAt = new Date();
-    const result = await this.prisma.student.updateMany({
-      where: { ...scope, allocations: { none: { endedAt: null } } },
-      data: { archivedAt },
-    });
-    if (result.count !== 1) {
-      const student = await this.prisma.student.findFirst({
-        where: scope,
-        select: { id: true },
-      });
+    return this.prisma.$transaction(async (transaction) => {
+      const student = await transaction.student.findFirst({ where: scope, select: { id: true } });
       if (!student) throw new NotFoundException('Student not found');
-      throw new ConflictException('A student with an active bed allocation cannot be archived');
-    }
-
-    return { id: studentId, archivedAt };
+      const activeAllocations = await transaction.bedAllocation.findMany({
+        where: { studentId, status: 'ACTIVE', endedAt: null },
+        select: { id: true, bookingId: true, startsAt: true },
+      });
+      const now = new Date();
+      const current = activeAllocations.filter((allocation) => allocation.startsAt <= now);
+      const future = activeAllocations.filter((allocation) => allocation.startsAt > now);
+      if (current.length) {
+        const ids = current.map((allocation) => allocation.id);
+        await transaction.bedAllocation.updateMany({
+          where: { id: { in: ids }, status: 'ACTIVE', endedAt: null },
+          data: { status: 'COMPLETED', endedAt: now },
+        });
+        await transaction.checkOut.createMany({
+          data: ids.map((allocationId) => ({ allocationId, checkedOutAt: now, notes: 'Student profile archived; room released.' })),
+        });
+      }
+      if (future.length) {
+        await transaction.bedAllocation.updateMany({
+          where: { id: { in: future.map((allocation) => allocation.id) }, status: 'ACTIVE', endedAt: null },
+          data: { status: 'CANCELLED' },
+        });
+      }
+      const completedBookingIds = [...new Set(current.flatMap((allocation) => allocation.bookingId ? [allocation.bookingId] : []))];
+      const cancelledBookingIds = [...new Set(future.flatMap((allocation) => allocation.bookingId ? [allocation.bookingId] : []))];
+      const requestedUntil = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+      if (completedBookingIds.length) await transaction.booking.updateMany({
+        where: { id: { in: completedBookingIds }, status: 'APPROVED' },
+        data: { status: 'FULFILLED', requestedUntil },
+      });
+      if (cancelledBookingIds.length) await transaction.booking.updateMany({
+        where: { id: { in: cancelledBookingIds }, status: { in: ['REQUESTED', 'APPROVED'] } },
+        data: { status: 'CANCELLED' },
+      });
+      const archivedAt = now;
+      const result = await transaction.student.updateMany({ where: scope, data: { archivedAt } });
+      if (result.count !== 1) throw new ConflictException('Student profile changed before it could be archived');
+      return { id: studentId, archivedAt, releasedAllocations: current.length, cancelledFutureAllocations: future.length };
+    });
   }
 }

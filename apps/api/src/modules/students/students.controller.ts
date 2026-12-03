@@ -16,6 +16,8 @@ import type { CreateGuardianDto } from './guardian.dto.js';
 import type { UpdateGuardianDto } from './guardian.dto.js';
 import { updateStudentSelfSchema } from './update-student-self.dto.js';
 import type { UpdateStudentSelfDto } from './update-student-self.dto.js';
+import { createStudentSelfSchema } from './create-student-self.dto.js';
+import type { CreateStudentSelfDto } from './create-student-self.dto.js';
 import { createStudentDocumentSchema, studentDocumentIdSchema } from './student-document.dto.js';
 import type { CreateStudentDocumentDto } from './student-document.dto.js';
 import { createStudentBookingSchema } from './create-student-booking.dto.js';
@@ -35,6 +37,14 @@ export class StudentsController {
   @Get('me')
   getMyProfile(@CurrentUser() user: AuthenticatedUser) {
     return this.studentsService.getMyProfile(user.id);
+  }
+
+  @Post('me')
+  createMyProfile(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body({ schema: createStudentSelfSchema }) body: CreateStudentSelfDto,
+  ) {
+    return this.studentsService.createMyProfile(user.id, body);
   }
 
   @Patch('me')

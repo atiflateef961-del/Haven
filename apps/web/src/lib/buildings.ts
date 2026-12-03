@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "./api-base-url";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -12,7 +13,7 @@ export type BuildingDirectoryResult =
   | { status: "ok"; buildings: Building[] }
   | { status: "not-found" | "unavailable" };
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const apiUrl = getApiBaseUrl();
 
 function isBuilding(value: unknown): value is Building {
   if (typeof value !== "object" || value === null) return false;
@@ -53,3 +54,4 @@ export async function getBuildings(hostelId: string): Promise<BuildingDirectoryR
     return { status: "unavailable" };
   }
 }
+

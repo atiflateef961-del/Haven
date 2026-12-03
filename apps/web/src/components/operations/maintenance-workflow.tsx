@@ -17,19 +17,22 @@ const maintenanceTransitions: Record<MaintenanceRequest["status"], MaintenanceRe
 };
 
 const maintenanceStatusLabels: Record<MaintenanceRequest["status"], string> = {
-  OPEN: "Open",
+  OPEN: "Pending",
   ASSIGNED: "Assigned",
   IN_PROGRESS: "In progress",
-  COMPLETED: "Completed",
+  COMPLETED: "Done",
   CANCELLED: "Cancelled",
 };
 
-function isMaintenanceUpdate(value: unknown): value is Pick<MaintenanceRequest, "id" | "title" | "status" | "assigneeId"> {
+function isMaintenanceUpdate(value: unknown): value is Pick<MaintenanceRequest, "id" | "title" | "status" | "assigneeId" | "scheduledAt" | "completedAt" | "cost"> {
   if (typeof value !== "object" || value === null) return false;
   const record = value as Record<string, unknown>;
   return typeof record.id === "string" && typeof record.title === "string" &&
     ["OPEN", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"].includes(String(record.status)) &&
-    (record.assigneeId === null || typeof record.assigneeId === "string");
+    (record.assigneeId === null || typeof record.assigneeId === "string") &&
+    (record.scheduledAt === null || (typeof record.scheduledAt === "string" && Number.isFinite(Date.parse(record.scheduledAt)))) &&
+    (record.completedAt === null || (typeof record.completedAt === "string" && Number.isFinite(Date.parse(record.completedAt)))) &&
+    (record.cost === null || (typeof record.cost === "number" && Number.isFinite(record.cost)));
 }
 
 function isCreatedMaintenanceRequest(value: unknown): value is Pick<MaintenanceRequest, "id" | "hostelId" | "title" | "status" | "complaintId" | "assigneeId" | "createdAt"> {
@@ -55,7 +58,7 @@ export function MaintenanceWorkflow({ initialRequests, hostels, staff, complaint
   const [selectedComplaintId, setSelectedComplaintId] = useState("");
   const [selectedAssigneeId, setSelectedAssigneeId] = useState("");
   const selectedHostel = hostels.find((hostel) => hostel.id === hostelId);
-  const availableComplaints = complaints.filter((complaint) => complaint.organizationId === selectedHostel?.organizationId);
+  const availableComplaints = complaints.filter((complaint) => complaint.organizationId === selectedHostel?.organizationId || complaint.hostelId === selectedHostel?.id);
   const availableStaff = staff.filter((member) => member.hostelAssignments.some((assignment) => assignment.hostelId === hostelId));
   const requestCount = requests.length;
 
@@ -68,6 +71,10 @@ export function MaintenanceWorkflow({ initialRequests, hostels, staff, complaint
     const requestedComplaintId = String(form.get("complaintId") ?? "") || null;
     const requestedAssigneeId = String(form.get("assigneeId") ?? "") || null;
     const requestedTitle = String(form.get("title") ?? "").trim();
+    const roomValue = String(form.get("roomId") ?? "COMMON");
+    const roomId = roomValue.startsWith("room:") ? roomValue.slice(5) : null;
+    const location = roomId ? formElement.querySelector<HTMLSelectElement>('[name="roomId"]')?.selectedOptions[0]?.textContent?.trim() ?? "Room" : "Common area";
+    const scheduledRaw = String(form.get("scheduledAt") ?? "");
     setPendingAction("create"); setError(null); setMessage(null);
     try {
       const apiOrigin = apiBaseUrl;
@@ -76,6 +83,13 @@ export function MaintenanceWorkflow({ initialRequests, hostels, staff, complaint
         body: JSON.stringify({
           hostelId: requestedHostelId, complaintId: requestedComplaintId,
           assigneeId: requestedAssigneeId,
+          roomId,
+          category: String(form.get("category") ?? "OTHER"),
+          priority: String(form.get("priority") ?? "MEDIUM"),
+          location,
+          reportedBy: String(form.get("reportedBy") ?? "").trim() || null,
+          scheduledAt: scheduledRaw ? new Date(scheduledRaw).toISOString() : null,
+          cost: String(form.get("cost") ?? "").trim() ? Number(form.get("cost")) : null,
           title: requestedTitle, description: String(form.get("description") ?? "").trim(),
         }),
       });
@@ -116,7 +130,9 @@ export function MaintenanceWorkflow({ initialRequests, hostels, staff, complaint
       const apiOrigin = apiBaseUrl;
       const response = await fetch(`${apiOrigin}/api/v1/maintenance/${encodeURIComponent(request.id)}`, {
         method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: String(form.get("status") ?? request.status), assigneeId: String(form.get("assigneeId") ?? "") || null }),
+        body: JSON.stringify({ status: String(form.get("status") ?? request.status), assigneeId: String(form.get("assigneeId") ?? "") || null,
+          scheduledAt: String(form.get("scheduledAt") ?? "") ? new Date(String(form.get("scheduledAt"))).toISOString() : null,
+          cost: String(form.get("cost") ?? "").trim() ? Number(form.get("cost")) : null }),
       });
       if (response.status === 401) { router.replace("/login"); router.refresh(); return; }
       if (response.status === 403 || response.status === 404) { setError("This request is outside your assigned hostel scope."); return; }
@@ -144,6 +160,9 @@ export function MaintenanceWorkflow({ initialRequests, hostels, staff, complaint
         title: result.title,
         status: result.status,
         assigneeId: result.assigneeId,
+        scheduledAt: result.scheduledAt,
+        completedAt: result.completedAt,
+        cost: result.cost,
         assignee: assignee ? {
           employeeNumber: assignee.employeeNumber,
           user: { firstName: assignee.user.firstName, lastName: assignee.user.lastName },
@@ -162,31 +181,40 @@ export function MaintenanceWorkflow({ initialRequests, hostels, staff, complaint
         setSelectedComplaintId("");
         setSelectedAssigneeId("");
       }} required disabled={pendingAction !== null}>{hostels.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      <label>Location<select className="ui-field__control ui-field__control--md" name="roomId" defaultValue="COMMON" disabled={pendingAction !== null}><option value="COMMON">Common area</option>{selectedHostel?.buildings.flatMap((building) => building.floors.flatMap((floor) => floor.rooms.map((room) => <option key={room.id} value={`room:${room.id}`}>{selectedHostel.name} · Floor {floor.number} · Room {room.number}</option>)))}</select></label>
+      <label>Category<select className="ui-field__control ui-field__control--md" name="category" defaultValue="OTHER" disabled={pendingAction !== null}>{[["ELECTRICAL","Electrical"],["PLUMBING","Plumbing"],["FURNITURE","Furniture"],["INTERNET","Internet"],["CLEANING","Cleaning"],["OTHER","Other"]].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+      <label>Priority<select className="ui-field__control ui-field__control--md" name="priority" defaultValue="MEDIUM" disabled={pendingAction !== null}>{["LOW","MEDIUM","HIGH","URGENT"].map((value) => <option key={value}>{value}</option>)}</select></label>
+      <label>Reported by<input className="ui-field__control ui-field__control--md" name="reportedBy" maxLength={180} disabled={pendingAction !== null} /></label>
       <label>Related complaint (optional)<select className="ui-field__control ui-field__control--md" name="complaintId" value={selectedComplaintId} onChange={(event) => setSelectedComplaintId(event.currentTarget.value)} disabled={pendingAction !== null}><option value="">No linked complaint</option>{availableComplaints.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
       <label>Assign staff (optional)<select className="ui-field__control ui-field__control--md" name="assigneeId" value={selectedAssigneeId} onChange={(event) => setSelectedAssigneeId(event.currentTarget.value)} disabled={pendingAction !== null}><option value="">Unassigned</option>{availableStaff.map((item) => <option key={item.id} value={item.id}>{item.user.firstName} {item.user.lastName} Â· {item.employeeNumber}</option>)}</select></label>
       <label>Title<input className="ui-field__control ui-field__control--md" name="title" maxLength={180} required disabled={pendingAction !== null} /></label>
       <label>Description<textarea className="ui-field__control ui-field__control--md" name="description" maxLength={2000} rows={3} required disabled={pendingAction !== null} /></label>
+      <label>Scheduled date<input className="ui-field__control ui-field__control--md" type="datetime-local" name="scheduledAt" disabled={pendingAction !== null} /></label>
+      <label>Cost (optional)<input className="ui-field__control ui-field__control--md" type="number" name="cost" min="0" step="0.01" disabled={pendingAction !== null} /></label>
       <Button type="submit" loading={pendingAction === "create"} loadingLabel="Creating request" disabled={pendingAction !== null}>Create request</Button>
     </form>}
     {error ? <p role="alert">{error}</p> : null}{message ? <p role="status">{message}</p> : null}
-    {hasDemoRequests ? <dl className="demo-operation-kpis" aria-label="Demo maintenance totals">
+    <dl className="demo-operation-kpis" aria-label="Maintenance totals">
       <div><StatIcon name="maintenance-total" /><dt>Total</dt><dd>{requestCount}</dd></div>
       <div><StatIcon name="maintenance-open" /><dt>Open</dt><dd>{requests.filter((item) => item.status === "OPEN").length}</dd></div>
       <div><StatIcon name="maintenance-assigned" /><dt>Assigned or in progress</dt><dd>{requests.filter((item) => item.status === "ASSIGNED" || item.status === "IN_PROGRESS").length}</dd></div>
-      <div><StatIcon name="maintenance-complete" /><dt>Completed</dt><dd>{requests.filter((item) => item.status === "COMPLETED").length}</dd></div>
-    </dl> : null}
+      <div><StatIcon name="maintenance-complete" /><dt>Done</dt><dd>{requests.filter((item) => item.status === "COMPLETED").length}</dd></div>
+      <div><StatIcon name="maintenance-complete" /><dt>Completed cost</dt><dd>{requests.filter((item) => item.status === "COMPLETED").reduce((total, item) => total + (item.cost ?? 0), 0).toLocaleString("en-US")}</dd></div>
+    </dl>
     <h2>Maintenance requests</h2>
     {requests.length === 0 ? <p>No maintenance requests are recorded.</p> : <ul className="operations-record-list">{requests.map((request) => {
       const isDemoRequest = demoMaintenanceRequests.some((demoRequest) => demoRequest.id === request.id);
       return <li key={request.id}>
-      <div><h3>{request.title}</h3><p>{request.description}</p><p>{request.hostel.name} · <span className={`pill ${request.status === "OPEN" ? "pill--warn" : request.status === "CANCELLED" ? "pill--down" : request.status === "COMPLETED" ? "pill--up" : "pill--neutral"}`}>{maintenanceStatusLabels[request.status]}</span></p>
-        {request.complaint ? <p>Complaint: {request.complaint.title} â€” {request.complaint.student.firstName} {request.complaint.student.lastName}</p> : null}
+      <div><h3>{request.title}</h3><p>{request.description}</p><p>{request.hostel.name}{request.location ? ` · ${request.location}` : ""} · {request.category} · {request.priority} · <span className={`pill ${request.status === "OPEN" ? "pill--warn" : request.status === "CANCELLED" ? "pill--down" : request.status === "COMPLETED" ? "pill--up" : "pill--neutral"}`}>{maintenanceStatusLabels[request.status]}</span></p>{request.reportedBy ? <p>Reported by {request.reportedBy}</p> : null}{request.completedAt ? <p>Completed {new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(request.completedAt))}</p> : null}{request.cost !== null ? <p>Cost {request.cost}</p> : null}
+        {request.complaint ? <p>Complaint: {request.complaint.title}{request.complaint.student ? ` — ${request.complaint.student.firstName} ${request.complaint.student.lastName}` : ""}</p> : null}
         {request.assignee ? <p>Assigned to {request.assignee.user.firstName} {request.assignee.user.lastName}</p> : <p>Unassigned</p>}</div>
       {!isDemoRequest ? <form className="operations-inline-form" onSubmit={(event) => updateRequest(event, request)}>
         <label>Status<select className="ui-field__control ui-field__control--md" name="status" defaultValue={request.status} disabled={pendingAction !== null}>
           {maintenanceTransitions[request.status].map((status) => <option value={status} key={status}>{maintenanceStatusLabels[status]}</option>)}
         </select></label>
         <label>Assigned staff<select className="ui-field__control ui-field__control--md" name="assigneeId" defaultValue={request.assigneeId ?? ""} disabled={pendingAction !== null}><option value="">Unassigned</option>{request.assigneeId && !staff.some((item) => item.id === request.assigneeId && item.hostelAssignments.some((assignment) => assignment.hostelId === request.hostelId)) ? <option value={request.assigneeId}>{request.assignee ? `${request.assignee.user.firstName} ${request.assignee.user.lastName}` : "Current assignee"} (not currently eligible)</option> : null}{staff.filter((item) => item.hostelAssignments.some((assignment) => assignment.hostelId === request.hostelId)).map((item) => <option key={item.id} value={item.id}>{item.user.firstName} {item.user.lastName}</option>)}</select></label>
+        <label>Scheduled date<input className="ui-field__control ui-field__control--md" type="datetime-local" name="scheduledAt" defaultValue={request.scheduledAt ? request.scheduledAt.slice(0,16) : ""} disabled={pendingAction !== null} /></label>
+        <label>Cost<input className="ui-field__control ui-field__control--md" type="number" name="cost" min="0" step="0.01" defaultValue={request.cost ?? ""} disabled={pendingAction !== null} /></label>
         <Button type="submit" variant="secondary" size="sm" loading={pendingAction === request.id} loadingLabel="Updating request" disabled={pendingAction !== null}>Save changes</Button>
       </form> : <span className="demo-record-note">Demo record · read only</span>}
     </li>;

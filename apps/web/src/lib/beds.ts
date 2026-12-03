@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "./api-base-url";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -13,7 +14,7 @@ export type FloorBedsResult =
   | { status: "ok"; beds: Bed[] }
   | { status: "not-found" | "unavailable" };
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const apiUrl = getApiBaseUrl();
 
 function isBed(value: unknown): value is Bed {
   if (typeof value !== "object" || value === null) return false;
@@ -52,3 +53,4 @@ export async function getFloorBeds(hostelId: string, buildingId: string, floorId
     return { status: "unavailable" };
   }
 }
+

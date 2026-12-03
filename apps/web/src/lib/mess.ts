@@ -1,8 +1,9 @@
+import { getApiBaseUrl } from "./api-base-url";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-export type MessSchedule = { id: string; hostelId: string; mealType: "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK"; startsAt: string; endsAt: string; menu: string | null; hostel: { name: string }; attendance: { studentId: string; attendedAt: string }[] };
-export type MessScheduleMutation = Pick<MessSchedule, "id" | "hostelId" | "mealType" | "startsAt" | "endsAt" | "menu">;
+export type MessSchedule = { id: string; hostelId: string; dayOfWeek: number; mealType: "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK"; startsAt: string; endsAt: string; menu: string | null; notes: string | null; hostel: { name: string }; attendance: { studentId: string; attendedAt: string }[] };
+export type MessScheduleMutation = Pick<MessSchedule, "id" | "hostelId" | "dayOfWeek" | "mealType" | "startsAt" | "endsAt" | "menu" | "notes">;
 export type MessStudent = { id: string; studentNumber: string; firstName: string; lastName: string; hostelIds: string[] };
 export type MessResult = { status: "ok"; schedules: MessSchedule[]; hostels: { id: string; name: string }[]; students: MessStudent[] } | { status: "forbidden" | "unavailable" };
 
@@ -11,11 +12,13 @@ function isMessSchedule(value: unknown): value is MessSchedule {
   const record = value as Record<string, unknown>;
   const hostel = record.hostel as Record<string, unknown> | null;
   return typeof record.id === "string" && typeof record.hostelId === "string" &&
+    typeof record.dayOfWeek === "number" && Number.isInteger(record.dayOfWeek) && record.dayOfWeek >= 1 && record.dayOfWeek <= 7 &&
     ["BREAKFAST", "LUNCH", "DINNER", "SNACK"].includes(String(record.mealType)) &&
     typeof record.startsAt === "string" && Number.isFinite(Date.parse(record.startsAt)) &&
     typeof record.endsAt === "string" && Number.isFinite(Date.parse(record.endsAt)) &&
     Date.parse(record.endsAt) > Date.parse(record.startsAt) &&
     (record.menu === null || typeof record.menu === "string") &&
+    (record.notes === null || typeof record.notes === "string") &&
     typeof hostel?.name === "string" && Array.isArray(record.attendance) &&
     record.attendance.every((attendance: unknown) => {
       if (typeof attendance !== "object" || attendance === null) return false;
@@ -43,7 +46,7 @@ function isMessStudent(value: unknown): value is MessStudent {
 export async function getMess(): Promise<MessResult> {
   const session = (await cookies()).get("hms_session")?.value;
   if (!session) redirect("/login");
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+  const apiUrl = getApiBaseUrl();
   try {
     const response = await fetch(`${apiUrl}/api/v1/mess-schedules`, { headers: { Cookie: `hms_session=${encodeURIComponent(session)}` }, cache: "no-store" });
     if (response.status === 401) redirect("/login");
@@ -58,3 +61,4 @@ export async function getMess(): Promise<MessResult> {
     return { status: "ok", schedules: result.schedules, hostels: result.hostels, students: result.students };
   } catch { return { status: "unavailable" }; }
 }
+

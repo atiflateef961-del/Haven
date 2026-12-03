@@ -4,7 +4,9 @@ describe('environmentSchema', () => {
   it('provides safe development defaults', () => {
     expect(environmentSchema.parse({ DATABASE_URL: 'postgresql://localhost/test' })).toEqual({
       NODE_ENV: 'development',
-      PORT: 4000,
+      API_PORT: 4000,
+      WEB_PORT: 3000,
+      WEB_HOST: 'localhost',
       DATABASE_URL: 'postgresql://localhost/test',
       DEFAULT_SIGNUP_ROLE: 'HOSTEL_ADMIN',
       WEB_ORIGIN: undefined,
@@ -70,14 +72,18 @@ describe('environmentSchema', () => {
   it('coerces a valid port string to a number', () => {
     expect(
       environmentSchema.parse({
-        PORT: '4500',
+        API_PORT: '4500',
         DATABASE_URL: 'postgresql://localhost/test',
-      }).PORT,
+      }).API_PORT,
     ).toBe(4500);
   });
 
-  it.each(['0', '65536', 'not-a-port'])('rejects invalid port %s', (PORT) => {
-    expect(() => environmentSchema.parse({ PORT })).toThrow();
+  it.each(['0', '65536', 'not-a-port'])('rejects invalid API port %s', (API_PORT) => {
+    expect(() => environmentSchema.parse({ API_PORT })).toThrow();
+  });
+
+  it.each(['0', '65536', 'not-a-port'])('rejects invalid web port %s', (WEB_PORT) => {
+    expect(() => environmentSchema.parse({ WEB_PORT })).toThrow();
   });
 
   it('rejects an unsupported runtime environment', () => {

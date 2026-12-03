@@ -2,7 +2,6 @@ import { SurfaceCard } from "@/components/ui/surface-card";
 import Link from "next/link";
 import { DashboardNotifications } from "@/components/dashboard/dashboard-notifications";
 import { AnimatedMetricValue } from "@/components/dashboard/animated-metric-value";
-import { OccupancyRing } from "@/components/dashboard/occupancy-ring";
 import {
   getDashboardNotifications,
   getDashboardSummary,
@@ -14,6 +13,7 @@ import { formatMoney } from "@/lib/money.mjs";
 import { DEMO_MODE, demoMetricTrends, demoMonthlyCollections, demoNotifications, demoOrganizationSummary } from "@/lib/demo-data";
 import { RevenueTrendCanvas } from "@/components/dashboard/revenue-trend-canvas";
 import { StatIcon, type StatIconName } from "@/components/ui/stat-icon";
+import { DashboardHeroActions } from "@/components/dashboard/dashboard-hero-actions";
 
 type DashboardMetric = {
   key: string;
@@ -24,7 +24,6 @@ type DashboardMetric = {
   detail?: string;
   trend?: number[];
   goodWhen?: "up" | "down";
-  money?: boolean;
 };
 
 function MetricSparkline({ values, label, goodWhen = "up" }: { values: number[]; label: string; goodWhen?: "up" | "down" }) {
@@ -43,9 +42,9 @@ function MetricSparkline({ values, label, goodWhen = "up" }: { values: number[];
 }
 
 function formatDate(value: string, withTime = false) {
-  return new Intl.DateTimeFormat(undefined, withTime
-    ? { dateStyle: "medium", timeStyle: "short" }
-    : { dateStyle: "medium" }).format(new Date(value));
+  return new Intl.DateTimeFormat("en", withTime
+    ? { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }
+    : { dateStyle: "medium", timeZone: "UTC" }).format(new Date(value));
 }
 
 function DashboardNotificationsPanel({
@@ -106,12 +105,10 @@ function OrganizationDashboard({
     { key: "buildings", label: "Buildings", icon: "building", value: totals.buildings, href: "/hostels", trend: demoMetricTrends.buildings, goodWhen: "up" },
     { key: "rooms", label: "Rooms", icon: "room", value: totals.rooms, href: "/room-availability", trend: demoMetricTrends.rooms, goodWhen: "up" },
     { key: "beds", label: "Active beds", icon: "bed", value: totals.beds, href: "/room-availability", trend: demoMetricTrends.beds, goodWhen: "up" },
-    { key: "occupiedBeds", label: "Occupied beds", icon: "occupied-bed", value: totals.occupiedBeds, href: "/room-availability", trend: demoMetricTrends.occupiedBeds, goodWhen: "down" },
     { key: "availableBeds", label: "Available beds", icon: "available-bed", value: totals.availableBeds, href: "/room-availability", trend: demoMetricTrends.availableBeds, goodWhen: "up" },
+    { key: "occupiedBeds", label: "Occupied beds", icon: "occupied-bed", value: totals.occupiedBeds, href: "/room-availability", trend: demoMetricTrends.occupiedBeds, goodWhen: "down" },
     { key: "students", label: "Students", icon: "graduation-cap", value: totals.students, href: "/students", trend: demoMetricTrends.students, goodWhen: "up" },
-    { key: "revenue", label: "Monthly collections", icon: "wallet", value: Number(organizations[0]?.collectedLast30Days ?? 0), href: "/invoices", trend: demoMetricTrends.revenue, goodWhen: "up", money: true },
   ] : [
-    { key: "organizations", label: "Organizations", icon: "organization", value: organizations.length, href: "/dashboard#organizations" },
     { key: "hostels", label: "Hostels", icon: "hostel", value: totals.hostels, href: "/hostels" },
     { key: "buildings", label: "Buildings", icon: "building", value: totals.buildings, href: "/hostels" },
     { key: "rooms", label: "Rooms", icon: "room", value: totals.rooms, href: "/room-availability" },
@@ -145,50 +142,60 @@ function OrganizationDashboard({
 
   return (
     <>
-      <div id="organizations" className="dashboard-stats" role="list" aria-label="Workspace summary">
+      <div className="dashboard-stats" data-view="grid" role="list" aria-label="Workspace summary">
         {metrics.map((metric) => (
           <SurfaceCard as="div" role="listitem" className="dashboard-stat" padding="md" key={metric.key}>
             <Link className="dashboard-stat__link" href={metric.href} aria-label={`View ${metric.label.toLowerCase()} records`}>
               <span className="dashboard-stat__icon-slot"><StatIcon name={metric.icon} /></span>
+              <span className={`dashboard-stat__live${isDemo ? " dashboard-stat__live--demo" : ""}`}><i aria-hidden="true" />{isDemo ? "DEMO" : "LIVE"}</span>
               <span className="dashboard-stat__label">{metric.label}</span>
-              <strong className="dashboard-stat__value">{metric.money ? <>PKR <AnimatedMetricValue value={metric.value} /></> : <AnimatedMetricValue value={metric.value} />}</strong>
+              <strong className="dashboard-stat__value"><AnimatedMetricValue value={metric.value} /></strong>
               {metric.trend ? <MetricSparkline values={metric.trend} label={metric.label} goodWhen={metric.goodWhen} /> : null}
               {metric.detail ? <span className="dashboard-stat__detail">{metric.detail}</span> : null}
             </Link>
           </SurfaceCard>
         ))}
+        <SurfaceCard as="div" role="listitem" className="dashboard-occupancy-well" padding="md">
+          <p>OCCUPANCY</p>
+          <strong>{occupancyRate ?? 0}%</strong>
+          <div className="dashboard-occupancy-well__track" role="progressbar" aria-label="Bed occupancy" aria-valuemin={0} aria-valuemax={100} aria-valuenow={occupancyRate ?? 0}>
+            <span style={{ width: `${occupancyRate ?? 0}%` }} />
+          </div>
+          <small>{totals.occupiedBeds.toLocaleString("en-US")} of {totals.beds.toLocaleString("en-US")} beds occupied</small>
+        </SurfaceCard>
       </div>
 
-      <div className="dashboard-overview-grid">
-        <SurfaceCard className="dashboard-panel dashboard-occupancy-panel" padding="lg">
+      <div className="dashboard-overview-grid dashboard-summary-panels">
+        <SurfaceCard className="dashboard-panel dashboard-availability-panel" padding="lg">
           <div className="dashboard-panel__heading">
-            <div>
-              <p className="dashboard-panel__eyebrow">CURRENT SNAPSHOT</p>
-              <h2>Bed occupancy</h2>
+            <h2>Bed availability</h2>
+            <Link href="/room-availability">View details <span aria-hidden="true">→</span></Link>
+          </div>
+          <div className="dashboard-availability-row">
+            <div><strong>Available beds</strong><span>{totals.availableBeds.toLocaleString("en-US")}</span></div>
+            <div className="dashboard-availability-track" role="progressbar" aria-label="Available bed capacity" aria-valuemin={0} aria-valuemax={100} aria-valuenow={totals.beds > 0 ? Math.round((totals.availableBeds / totals.beds) * 100) : 0}>
+              <span className="dashboard-availability-track__available" style={{ width: `${totals.beds > 0 ? (totals.availableBeds / totals.beds) * 100 : 0}%` }} />
             </div>
-            <span className="dashboard-period">Live</span>
           </div>
-          <div className="dashboard-occupancy-summary">
-            <OccupancyRing value={occupancyRate} />
-            <dl className="dashboard-occupancy-totals">
-              <div>
-                <dt><span className="dashboard-legend-dot dashboard-legend-dot--occupied" />Occupied beds</dt>
-                <dd>{totals.occupiedBeds.toLocaleString()}</dd>
-              </div>
-              <div>
-                <dt><span className="dashboard-legend-dot" />Available beds</dt>
-                <dd>{totals.availableBeds.toLocaleString()}</dd>
-              </div>
-              <div>
-                <dt>Total active capacity</dt>
-                <dd>{totals.beds.toLocaleString()}</dd>
-              </div>
-            </dl>
+          <div className="dashboard-availability-row">
+            <div><strong>Occupied beds</strong><span>{totals.occupiedBeds.toLocaleString("en-US")}</span></div>
+            <div className="dashboard-availability-track" role="progressbar" aria-label="Occupied bed capacity" aria-valuemin={0} aria-valuemax={100} aria-valuenow={occupancyRate ?? 0}>
+              <span className="dashboard-availability-track__occupied" style={{ width: `${occupancyRate ?? 0}%` }} />
+            </div>
           </div>
-          {occupancyRate === null ? <p className="dashboard-panel__empty">No active bed capacity is available in your dashboard scope.</p> : null}
         </SurfaceCard>
 
-        <SurfaceCard className="dashboard-panel dashboard-hostel-panel" padding="lg">
+        <SurfaceCard className="dashboard-panel dashboard-quick-actions" padding="lg">
+          <div className="dashboard-panel__heading"><h2>Quick actions</h2></div>
+          <div className="dashboard-quick-actions__links">
+            <Link href="/bookings" className="dashboard-quick-action"><StatIcon name="meal-schedule" /><span>New booking</span></Link>
+            <Link href="/students" className="dashboard-quick-action"><StatIcon name="graduation-cap" /><span>Add student</span></Link>
+            <Link href="/complaints" className="dashboard-quick-action"><StatIcon name="complaint-total" /><span>Log complaint</span></Link>
+          </div>
+        </SurfaceCard>
+      </div>
+
+      <SurfaceCard className="dashboard-panel dashboard-hostel-panel" padding="lg">
           <div className="dashboard-panel__heading">
             <div>
               <p className="dashboard-panel__eyebrow">CAPACITY BY PROPERTY</p>
@@ -215,14 +222,12 @@ function OrganizationDashboard({
                         <strong><Link href={`/hostels/${encodeURIComponent(hostel.hostelId)}/buildings`}>{hostel.hostelName}</Link></strong>
                         {organizations.length > 1 ? <small>{hostel.organizationName}</small> : null}
                       </td>
-                      <td>{hostel.occupiedBeds.toLocaleString()} / {hostel.beds.toLocaleString()}</td>
+                      <td>{hostel.occupiedBeds.toLocaleString("en-US")} / {hostel.beds.toLocaleString("en-US")}</td>
                       <td>
                         <div className="dashboard-hostel-table__occupancy">
                           <span>{hostel.occupancyRate === null ? "N/A" : `${Math.round(hostel.occupancyRate)}%`}</span>
                           {hostel.beds > 0 ? (
-                            <span className="dashboard-hostel-table__track" aria-hidden="true">
-                              <span style={{ width: `${hostel.occupancyRate ?? 0}%` }} />
-                            </span>
+                            <progress className="dashboard-hostel-table__track" max={100} value={hostel.occupancyRate ?? 0} aria-label={`${Math.round(hostel.occupancyRate ?? 0)}% occupancy`} />
                           ) : null}
                         </div>
                       </td>
@@ -232,8 +237,7 @@ function OrganizationDashboard({
               </table>
             </div>
           )}
-        </SurfaceCard>
-      </div>
+      </SurfaceCard>
 
       {isDemo ? <RevenueTrendCanvas points={demoMonthlyCollections} /> : null}
 
@@ -355,10 +359,13 @@ export default async function DashboardPage() {
 
   return (
     <main className="page-content dashboard-page" data-demo-data={isDemoPage ? "true" : undefined}>
-      <header className="page-heading">
-        <p className="auth-eyebrow">YOUR WORKSPACE</p>
-        <h1>Overview</h1>
-        <p className="dashboard-intro">A live view of your hostels, students, and operations across your assigned organizations.</p>
+      <header className="dashboard-hero">
+        <div className="dashboard-hero__copy">
+          <p className="auth-eyebrow">YOUR WORKSPACE</p>
+          <h1>Overview</h1>
+          <p className="dashboard-intro">A live view of your hostels, students, and daily operations.</p>
+        </div>
+        <DashboardHeroActions />
       </header>
 
       {result.status === "forbidden" ? (
@@ -373,7 +380,7 @@ export default async function DashboardPage() {
       ) : null}
       {result.status === "ok" && organizations.length === 0 ? (
         <SurfaceCard className="dashboard-message" padding="md" role="status">
-          No active organization data is available in your assigned dashboard scope.
+          No active workspace data is available yet.
         </SurfaceCard>
       ) : null}
       {result.status === "ok" && organizations.length > 0

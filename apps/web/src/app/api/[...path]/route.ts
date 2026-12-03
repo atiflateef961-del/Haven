@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { getApiBaseUrl as getConfiguredApiBaseUrl } from "../../../lib/api-base-url";
 
 const HOP_BY_HOP_HEADERS = [
   "connection",
@@ -16,11 +17,7 @@ const HOP_BY_HOP_HEADERS = [
 ];
 
 function getApiBaseUrl() {
-  const configuredUrl = process.env.NEXT_PUBLIC_API_URL ??
-    (process.env.NODE_ENV === "production" ? undefined : "http://localhost:4000");
-  if (!configuredUrl) throw new Error("NEXT_PUBLIC_API_URL must be configured for the API proxy.");
-
-  const url = new URL(configuredUrl);
+  const url = new URL(getConfiguredApiBaseUrl());
   url.pathname = `${url.pathname.replace(/\/+$/, "")}/`;
   url.search = "";
   url.hash = "";

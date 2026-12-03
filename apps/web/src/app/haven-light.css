@@ -1,0 +1,453 @@
+/* Warm Haven workspace reskin. Every rule is light-only; the dark theme stays frozen. */
+html[data-theme="light"] {
+  --haven-bg: #f4ede0;
+  --haven-bg-2: #faf6ee;
+  --haven-surface: rgb(255 253 248 / 88%);
+  --haven-surface-solid: #fffdf8;
+  --haven-surface-2: #f1e9db;
+  --haven-border: rgb(122 78 32 / 13%);
+  --haven-border-strong: rgb(122 78 32 / 24%);
+  --haven-text: #3d2b17;
+  --haven-text-2: #6d5638;
+  --haven-muted: #9b8465;
+  --haven-primary: #b45309;
+  --haven-primary-2: #92400e;
+  --haven-primary-soft: rgb(180 83 9 / 13%);
+  --haven-teal: #0f766e;
+  --haven-teal-soft: rgb(13 148 136 / 12%);
+  --haven-gold: #ca8a04;
+  --haven-rose: #9f1239;
+  --haven-stone: #57534e;
+  --bg-base: var(--haven-bg);
+  --bg-secondary: var(--haven-surface-2);
+  --surface-card: var(--haven-surface-solid);
+  --surface-elevated: var(--haven-surface-solid);
+  --soft-sand: var(--haven-surface-2);
+  --muted-bronze: var(--haven-muted);
+  --accent-champagne: var(--haven-primary);
+  --accent-champagne-soft: var(--haven-primary-soft);
+  --accent-sage: var(--haven-teal);
+  --accent: var(--haven-primary);
+  --accent-soft: var(--haven-primary-soft);
+  --text-primary: var(--haven-text);
+  --text-secondary: var(--haven-text-2);
+  --text-muted: var(--haven-muted);
+  --accent-dark: var(--haven-primary-2);
+  --accent-deep: #7c2d12;
+  --border-warm: var(--haven-border-strong);
+  --border-subtle: var(--haven-border);
+  --border-strong: var(--haven-border-strong);
+  --border-soft: var(--haven-border);
+  --destructive: var(--haven-rose);
+  --destructive-button: #881337;
+  --destructive-soft: rgb(190 18 60 / 13%);
+  --glass-bg: var(--haven-surface);
+  --glass-bg-strong: var(--haven-surface-solid);
+  --glass-bg-soft: rgb(255 253 248 / 68%);
+  --glass-border: 1px solid var(--haven-border);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 72%);
+  --neu-out: 0 1px 2px rgb(61 43 23 / 5%), 0 2px 8px rgb(61 43 23 / 5%);
+  --neu-in: inset 0 1px 3px rgb(61 43 23 / 7%);
+  --neu-hover: 0 18px 40px -12px rgb(61 43 23 / 18%);
+  --neu-disabled: 0 1px 2px rgb(61 43 23 / 4%);
+  --neu-focus: 0 0 0 3px var(--haven-primary-soft);
+  --radius-control: 12px;
+  --radius-panel: 18px;
+  --radius-dialog: 18px;
+}
+
+html[data-theme="light"] body {
+  background:
+    radial-gradient(ellipse at 82% 0%, rgb(217 119 6 / 10%), transparent 32rem),
+    radial-gradient(ellipse at 15% 82%, rgb(15 118 110 / 7%), transparent 34rem),
+    var(--haven-bg);
+  color: var(--haven-text);
+}
+
+html[data-theme="light"] .protected-shell {
+  grid-template-columns: 15rem minmax(0, 1fr);
+  background: transparent;
+}
+html[data-theme="light"] .protected-sidebar {
+  border-color: var(--haven-border);
+  background: rgb(255 253 248 / 82%);
+  box-shadow: inset -1px 0 rgb(122 78 32 / 5%);
+}
+html[data-theme="light"] .protected-brand {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  color: var(--haven-primary);
+  font-size: 13px;
+  font-weight: 800;
+}
+html[data-theme="light"] .protected-brand::before {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 13px;
+  background: var(--haven-primary) url("/icon.svg") center / 28px no-repeat;
+  box-shadow: 0 8px 20px -7px rgb(180 83 9 / 50%);
+  content: "";
+}
+html[data-theme="light"] .protected-brand span { color: var(--haven-text); font-weight: 800; }
+html[data-theme="light"] .auth-brand__mark {
+  display: grid;
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  place-items: center;
+  border: 0;
+  border-radius: 14px;
+  background: url("/icon.svg") center / cover no-repeat;
+  box-shadow: 7px 8px 18px -7px rgb(122 78 32 / 38%), -5px -5px 14px rgb(255 253 248 / 92%), inset 0 1px 0 rgb(255 255 255 / 48%);
+  color: transparent;
+  font-size: 0;
+}
+html[data-theme="light"] .auth-brand {
+  max-width: 100%;
+  gap: 14px;
+}
+html[data-theme="light"] .auth-brand > span:last-child {
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: normal;
+}
+html[data-theme="light"] .protected-sidebar__label {
+  margin: .25rem 0 .75rem 3.25rem;
+  color: var(--haven-muted);
+  font-size: 10px;
+  letter-spacing: .12em;
+}
+html[data-theme="light"] .protected-header {
+  border-color: var(--haven-border);
+  background: rgb(255 253 248 / 82%);
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 55%);
+}
+html[data-theme="light"] .protected-header__title { color: var(--haven-muted); font-size: 12px; }
+html[data-theme="light"] .protected-header__control-capsule { border-color: var(--haven-border); background: var(--haven-surface); }
+html[data-theme="light"] .protected-account__identity { border-color: var(--haven-border); background: var(--haven-surface-solid); }
+html[data-theme="light"] .protected-account__avatar { background: var(--haven-primary); color: white; }
+html[data-theme="light"] .protected-content { padding-block: 1rem 2.5rem; }
+
+@media (min-width: 1100px) {
+  html[data-theme="light"] .protected-header { min-height: 72px; padding-inline: 1.5rem; }
+  html[data-theme="light"] .protected-header__actions { gap: 8px; }
+  html[data-theme="light"] .protected-header__control-capsule {
+    height: 42px;
+    gap: 8px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  html[data-theme="light"] .protected-theme-control,
+  html[data-theme="light"] .protected-account__menu { height: 42px; border: 0; }
+}
+
+html[data-theme="light"] .protected-sidebar__navigation .ui-navigation__link {
+  min-height: 40px;
+  border-radius: 10px;
+  color: var(--haven-text-2);
+  font-size: 13px;
+  font-weight: 600;
+  transition: color .2s ease, background .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+html[data-theme="light"] .protected-sidebar__navigation .ui-navigation__link:hover {
+  border-color: transparent;
+  background: var(--haven-primary-soft);
+  color: var(--haven-primary-2);
+  transform: translateX(3px);
+}
+html[data-theme="light"] .protected-sidebar__navigation .ui-navigation__link[aria-current="page"] {
+  border-color: transparent;
+  background: linear-gradient(135deg, #d97706, #b45309);
+  color: white;
+  box-shadow: 0 8px 20px -8px rgb(180 83 9 / 55%);
+  font-weight: 750;
+}
+html[data-theme="light"] .protected-sidebar__navigation .ui-navigation__link[aria-current="page"]::before { display: none; }
+
+html[data-theme="light"] .page-content h1 {
+  color: var(--haven-text);
+  font-size: clamp(24px, 3.2vw, 34px);
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+html[data-theme="light"] .page-content :is(p, label, dt) { color: var(--haven-text-2); }
+html[data-theme="light"] .ui-card,
+html[data-theme="light"] .glass-surface {
+  border-color: var(--haven-border);
+  border-radius: 18px;
+  background: var(--haven-surface);
+  box-shadow: var(--neu-out), var(--glass-highlight);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="light"] .dashboard-stat,
+  html[data-theme="light"] .dashboard-panel,
+  html[data-theme="light"] .hostel-directory-card,
+  html[data-theme="light"] .room-directory-card,
+  html[data-theme="light"] .mess-week-view__day {
+    transition: transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s ease, border-color .3s ease;
+  }
+  html[data-theme="light"] .dashboard-stat:hover,
+  html[data-theme="light"] .dashboard-panel:hover,
+  html[data-theme="light"] .hostel-directory-card:hover,
+  html[data-theme="light"] .room-directory-card:hover,
+  html[data-theme="light"] .mess-week-view__day:hover {
+    border-color: var(--haven-border-strong);
+    box-shadow: 0 18px 40px -12px rgb(61 43 23 / 18%);
+    transform: translateY(-3px);
+  }
+}
+
+html[data-theme="light"] .dashboard-stat { overflow: hidden; border-radius: 16px; }
+html[data-theme="light"] .dashboard-stat::before {
+  height: 4px;
+  background: var(--stat-accent, linear-gradient(135deg, #d97706, #b45309));
+  box-shadow: none;
+}
+html[data-theme="light"] .dashboard-stat:has([data-icon="building"])::before { --stat-accent: linear-gradient(135deg, #78716c, #a8a29e); }
+html[data-theme="light"] .dashboard-stat:has([data-icon="room"])::before { --stat-accent: linear-gradient(135deg, #c2410c, #9a3412); }
+html[data-theme="light"] .dashboard-stat:has([data-icon="bed"])::before,
+html[data-theme="light"] .dashboard-stat:has([data-icon="available-bed"])::before { --stat-accent: linear-gradient(135deg, #0d9488, #14b8a6); }
+html[data-theme="light"] .dashboard-stat:has([data-icon="occupied-bed"])::before { --stat-accent: linear-gradient(135deg, #9f1239, #be123c); }
+html[data-theme="light"] .dashboard-stat:has([data-icon="graduation-cap"])::before { --stat-accent: linear-gradient(135deg, #eab308, #ca8a04); }
+html[data-theme="light"] .dashboard-stat .stat-icon-tile {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #d97706, #b45309);
+  box-shadow: 0 5px 12px rgb(180 83 9 / 18%);
+}
+html[data-theme="light"] .dashboard-stat:has([data-icon="building"]) .stat-icon-tile { background: linear-gradient(135deg, #78716c, #a8a29e); }
+html[data-theme="light"] .dashboard-stat:has([data-icon="room"]) .stat-icon-tile { background: linear-gradient(135deg, #c2410c, #9a3412); }
+html[data-theme="light"] .dashboard-stat:has([data-icon="bed"]) .stat-icon-tile,
+html[data-theme="light"] .dashboard-stat:has([data-icon="available-bed"]) .stat-icon-tile { background: linear-gradient(135deg, #0d9488, #14b8a6); }
+html[data-theme="light"] .dashboard-stat:has([data-icon="occupied-bed"]) .stat-icon-tile { background: linear-gradient(135deg, #9f1239, #be123c); }
+html[data-theme="light"] .dashboard-stat:has([data-icon="graduation-cap"]) .stat-icon-tile { background: linear-gradient(135deg, #eab308, #ca8a04); }
+html[data-theme="light"] .dashboard-stat__link { grid-template-columns: 40px minmax(0, 1fr); }
+html[data-theme="light"] .dashboard-stat__value { font-size: clamp(1.65rem, 2.5vw, 2rem); font-weight: 800; }
+html[data-theme="light"] .dashboard-occupancy-ring__track { stroke: rgb(15 118 110 / 24%); }
+html[data-theme="light"] .dashboard-occupancy-ring__arc { stroke: var(--haven-rose); }
+html[data-theme="light"] .dashboard-occupancy-ring__center { background: var(--haven-surface-solid); box-shadow: 0 1px 8px rgb(61 43 23 / 8%); }
+html[data-theme="light"] .dashboard-legend-dot:not(.dashboard-legend-dot--occupied) { border-color: var(--haven-teal); background: var(--haven-teal); }
+html[data-theme="light"] .dashboard-legend-dot--occupied { border-color: var(--haven-rose); background: var(--haven-rose); }
+html[data-theme="light"] .dashboard-hostel-table__track::-webkit-progress-value,
+html[data-theme="light"] .dashboard-hostel-table__track::-moz-progress-bar { background: linear-gradient(90deg, #0d9488, #14b8a6); }
+
+html[data-theme="light"] .ui-button--primary {
+  border-color: var(--haven-primary);
+  background: linear-gradient(135deg, #d97706, #b45309);
+  color: #fffdf8;
+  box-shadow: 0 8px 20px -8px rgb(180 83 9 / 55%);
+}
+html[data-theme="light"] .ui-button--primary:not(:disabled):hover { background: linear-gradient(135deg, #c56c06, #92400e); transform: translateY(-2px); }
+html[data-theme="light"] .ui-button--secondary,
+html[data-theme="light"] .ui-button--ghost { border-color: var(--haven-border-strong); background: transparent; color: var(--haven-text-2); }
+html[data-theme="light"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  border-color: var(--haven-border-strong);
+  border-radius: 12px;
+  background-color: var(--haven-surface-2);
+  color: var(--haven-text);
+}
+html[data-theme="light"] :is(input, select, textarea):focus-visible {
+  border-color: var(--haven-primary);
+  outline: 3px solid var(--haven-primary-soft);
+  outline-offset: 1px;
+}
+html[data-theme="light"] .room-availability-filters .ui-field__control,
+html[data-theme="light"] .bed-directory__filter select { border-color: var(--haven-border-strong); background: var(--haven-surface-2); color: var(--haven-text); }
+html[data-theme="light"] .demo-room-panel { border-color: var(--haven-border); background: var(--haven-surface); }
+html[data-theme="light"] .demo-room-grid__kpis > div { border-color: var(--haven-border); background: var(--haven-surface-solid); }
+html[data-theme="light"] .demo-room-grid__kpis > div:nth-child(1) dd,
+html[data-theme="light"] .demo-room-grid__kpis > div:nth-child(3) dd { color: var(--haven-teal); }
+html[data-theme="light"] .demo-room-grid__kpis > div:nth-child(2) dd { color: var(--haven-rose); }
+html[data-theme="light"] .demo-room-grid li[data-status="available"] { border-color: rgb(15 118 110 / 28%); background: var(--haven-teal-soft); color: var(--haven-teal); }
+html[data-theme="light"] .demo-room-grid li[data-status="occupied"] { border-color: rgb(190 18 60 / 28%); background: rgb(190 18 60 / 13%); color: var(--haven-rose); }
+html[data-theme="light"] .bed-directory__status--available { background: var(--haven-teal-soft); color: var(--haven-teal); }
+html[data-theme="light"] .bed-directory__status--occupied { background: rgb(190 18 60 / 13%); color: var(--haven-rose); }
+html[data-theme="light"] .booking-review-details > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; }
+html[data-theme="light"] .booking-review-details > summary::-webkit-details-marker { display: none; }
+html[data-theme="light"] .booking-review-details > summary::after { flex: 0 0 auto; color: var(--haven-copper); content: "+"; font-size: 22px; font-weight: 700; }
+html[data-theme="light"] .booking-review-details[open] > summary::after { content: "−"; }
+html[data-theme="light"] .booking-review-details > summary h2 { margin: 3px 0 0; font-size: 18px; }
+html[data-theme="light"] .booking-review-details > summary p { margin: 0; color: var(--haven-muted); font-size: 12px; }
+html[data-theme="light"] .booking-review-details__body { display: grid; gap: 12px; padding-top: 16px; }
+html[data-theme="light"] .booking-review-details__body > dl { margin: 0; }
+html[data-theme="light"] .booking-review-student-number { margin: 0; color: var(--haven-muted); font-size: 13px; }
+html[data-theme="light"] .visitor-checkin-disclosure { margin-bottom: 20px; border: 1px solid var(--haven-border); border-radius: 16px; background: var(--haven-surface); box-shadow: var(--neu-out); }
+html[data-theme="light"] .visitor-checkin-disclosure > summary { display: flex; min-height: 60px; align-items: center; justify-content: space-between; padding: 14px 18px; color: var(--haven-text); cursor: pointer; font-size: 20px; font-weight: 750; list-style: none; }
+html[data-theme="light"] .visitor-checkin-disclosure > summary::-webkit-details-marker { display: none; }
+html[data-theme="light"] .visitor-checkin-disclosure > summary::after { color: var(--haven-copper); content: "+"; font-size: 24px; }
+html[data-theme="light"] .visitor-checkin-disclosure[open] > summary::after { content: "−"; }
+html[data-theme="light"] .visitor-checkin-disclosure > form { margin: 0; padding: 0 18px 18px; }
+html[data-theme="light"] .dashboard-occupancy-panel .dashboard-period,
+html[data-theme="light"] .pill--up { border-color: transparent; background: var(--haven-teal-soft); color: var(--haven-teal); }
+html[data-theme="light"] .pill--down { background: rgb(190 18 60 / 13%); color: var(--haven-rose); }
+html[data-theme="light"] .pill--warn { border-color: transparent; background: rgb(245 158 11 / 13%); color: var(--haven-gold); }
+html[data-theme="light"] .pill--neutral { border-color: transparent; background: rgb(120 113 108 / 14%); color: var(--haven-stone); }
+html[data-theme="light"] .booking-stat-chips a[aria-current="page"] { border-color: var(--haven-primary); box-shadow: 0 0 0 1px var(--haven-primary); }
+html[data-theme="light"] .mess-week-view__day { border-color: var(--haven-border); background: var(--haven-surface); }
+html[data-theme="light"] .visitor-log-table th,
+html[data-theme="light"] .dashboard-hostel-table th,
+html[data-theme="light"] .staff-directory-table th { background: var(--haven-surface-2); color: var(--haven-muted); }
+html[data-theme="light"] .visitor-log-table tbody tr:hover,
+html[data-theme="light"] .dashboard-hostel-table tbody tr:hover { background: var(--haven-primary-soft); }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="light"] *, html[data-theme="light"] *::before, html[data-theme="light"] *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+@media (max-width: 639px) {
+  html[data-theme="light"] .protected-header { gap: .5rem; padding-inline: .75rem; }
+  html[data-theme="light"] .protected-content { padding-inline: .75rem; }
+  html[data-theme="light"] .dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[data-theme="light"] .dashboard-overview-grid,
+  html[data-theme="light"] .dashboard-feed-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 1023px) {
+  html[data-theme="light"] .protected-shell { grid-template-columns: minmax(0, 1fr); }
+  html[data-theme="light"] .protected-sidebar {
+    position: fixed;
+    z-index: 6;
+    inset: 0 auto 0 0;
+    width: min(18rem, calc(100vw - 3rem));
+    height: 100dvh;
+    padding: 1.25rem;
+    visibility: hidden;
+    transform: translateX(-105%);
+    transition: transform .24s ease, visibility 0s linear .24s;
+  }
+  html[data-theme="light"] .protected-sidebar--open { visibility: visible; transform: translateX(0); transition-delay: 0s; }
+  html[data-theme="light"] .protected-scrim { position: fixed; z-index: 5; display: block; inset: 0; border: 0; background: rgb(61 43 23 / 42%); backdrop-filter: blur(3px); }
+  html[data-theme="light"] .protected-menu-button { display: grid; }
+}
+
+/* Sign-in and personal account screens use the same raised Haven surfaces as
+   the workspace dashboard in both themes. */
+html[data-theme="light"] .auth-card,
+html[data-theme="dark"] .auth-card,
+html[data-theme="light"] .student-self-profile,
+html[data-theme="dark"] .student-self-profile {
+  border: 1px solid var(--neo-hairline);
+  border-radius: var(--neo-panel-radius);
+  background: var(--neo-card-gradient);
+  box-shadow: var(--neo-raise), inset 0 1px 0 rgb(255 255 255 / 7%);
+}
+
+html[data-theme="light"] .auth-card,
+html[data-theme="dark"] .auth-card {
+  width: min(100%, 34rem);
+  padding: clamp(1.5rem, 4vw, 2.25rem);
+}
+
+html[data-theme="light"] .auth-brand,
+html[data-theme="dark"] .auth-brand {
+  gap: 1rem;
+  margin-block-end: clamp(1.5rem, 4vw, 2.25rem);
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+html[data-theme="light"] .auth-brand__mark,
+html[data-theme="dark"] .auth-brand__mark {
+  width: 4rem;
+  min-width: 4rem;
+  height: 4rem;
+  border: 0;
+  border-radius: var(--neo-logo-radius);
+  background: url("/icon.svg") center / cover no-repeat;
+  box-shadow: var(--neo-raise-sm), var(--neo-logo-inset);
+  color: transparent;
+  font-size: 0;
+}
+
+html[data-theme="light"] .auth-eyebrow,
+html[data-theme="dark"] .auth-eyebrow { margin-block-end: 0.75rem; color: var(--neo-orange-dark); font-size: 0.875rem; letter-spacing: 0.16em; }
+html[data-theme="dark"] .auth-eyebrow { color: var(--neo-orange); }
+html[data-theme="light"] .auth-card h1,
+html[data-theme="dark"] .auth-card h1 { margin-block-end: 0.4rem; color: var(--neo-ink); font-size: clamp(1.8rem, 4vw, 2.35rem); line-height: 1.2; }
+html[data-theme="light"] .auth-intro,
+html[data-theme="dark"] .auth-intro { margin-block-end: 1.75rem; color: var(--neo-sub); font-size: clamp(1rem, 2.5vw, 1.25rem); }
+html[data-theme="light"] .auth-form,
+html[data-theme="dark"] .auth-form { gap: 1.25rem; }
+html[data-theme="light"] .auth-form :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+html[data-theme="dark"] .auth-form :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  min-height: 3.5rem;
+  border-color: var(--neo-hairline);
+  border-radius: var(--neo-chip-radius);
+  background: var(--neo-well-gradient);
+  box-shadow: var(--neo-inset-sm);
+}
+html[data-theme="light"] .auth-submit,
+html[data-theme="dark"] .auth-submit { min-height: 3.5rem; border-radius: var(--neo-cta-radius); box-shadow: var(--neo-cta-shadow); font-size: 1.05rem; font-weight: 800; }
+html[data-theme="light"] .auth-submit:not(:disabled):hover,
+html[data-theme="dark"] .auth-submit:not(:disabled):hover { transform: translateY(-2px); box-shadow: var(--neo-raise); }
+html[data-theme="light"] .student-self-profile,
+html[data-theme="dark"] .student-self-profile { max-width: 56rem; padding: clamp(1.25rem, 3vw, 2rem); }
+html[data-theme="light"] .student-self-profile__heading,
+html[data-theme="dark"] .student-self-profile__heading { padding-block-end: 1rem; border-block-end: 1px solid var(--neo-hairline); }
+html[data-theme="light"] .student-self-profile__heading h2,
+html[data-theme="dark"] .student-self-profile__heading h2 { color: var(--neo-ink); font-size: clamp(1.4rem, 3vw, 1.8rem); }
+html[data-theme="light"] .student-self-profile dl,
+html[data-theme="dark"] .student-self-profile dl { gap: 0.65rem; }
+html[data-theme="light"] .student-self-profile dl > div,
+html[data-theme="dark"] .student-self-profile dl > div { align-items: center; padding: 0.8rem 1rem; border: 1px solid var(--neo-hairline); border-radius: var(--neo-thumb-radius); background: var(--neo-well-gradient); box-shadow: var(--neo-inset-sm); }
+html[data-theme="light"] .student-self-profile dt,
+html[data-theme="dark"] .student-self-profile dt { color: var(--neo-sub); font-size: 0.9rem; font-weight: 700; }
+html[data-theme="light"] .student-self-profile dd,
+html[data-theme="dark"] .student-self-profile dd { color: var(--neo-ink); font-weight: 650; }
+html[data-theme="light"] .student-room-history-panel,
+html[data-theme="dark"] .student-room-history-panel,
+html[data-theme="light"] .student-bookings-panel,
+html[data-theme="dark"] .student-bookings-panel { border-color: var(--neo-hairline); }
+html[data-theme="light"] .student-self-profile .student-directory-card__actions,
+html[data-theme="dark"] .student-self-profile .student-directory-card__actions { margin-block-start: 1.25rem; }
+
+html[data-theme="light"] .auth-page__toolbar .ui-theme-toggle,
+html[data-theme="dark"] .auth-page__toolbar .ui-theme-toggle {
+  width: 2.75rem;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--neo-hairline);
+  border-radius: 50%;
+  background: var(--neo-card-gradient);
+  box-shadow: var(--neo-raise-sm), var(--neo-inset-sm);
+  color: var(--neo-nav);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition: box-shadow 180ms ease, transform 180ms ease, color 180ms ease;
+}
+html[data-theme="light"] .auth-page__toolbar .ui-theme-toggle svg,
+html[data-theme="dark"] .auth-page__toolbar .ui-theme-toggle svg { width: 1.15rem; height: 1.15rem; }
+html[data-theme="light"] .auth-page__toolbar .ui-theme-toggle:not(:disabled):hover,
+html[data-theme="dark"] .auth-page__toolbar .ui-theme-toggle:not(:disabled):hover {
+  border-color: var(--neo-hairline);
+  background: var(--neo-card-gradient);
+  box-shadow: var(--neo-inset), var(--neo-inset-sm);
+  color: var(--neo-orange);
+  transform: translateY(1px);
+}
+html[data-theme="light"] .auth-page__toolbar .ui-theme-toggle:active,
+html[data-theme="dark"] .auth-page__toolbar .ui-theme-toggle:active {
+  box-shadow: var(--neo-inset);
+  transform: translateY(2px);
+}
+
+@media (max-width: 34rem) {
+  html[data-theme="light"] .student-self-profile dl > div,
+  html[data-theme="dark"] .student-self-profile dl > div { grid-template-columns: 1fr; gap: 0.2rem; }
+}

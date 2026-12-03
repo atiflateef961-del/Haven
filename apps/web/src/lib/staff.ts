@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "./api-base-url";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -48,7 +49,7 @@ function isStaffUser(value: unknown): value is StaffUser {
 export async function getStaff(): Promise<StaffData> {
   const session = (await cookies()).get("hms_session")?.value;
   if (!session) redirect("/login");
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+  const apiUrl = getApiBaseUrl();
   try {
     const response = await fetch(`${apiUrl}/api/v1/staff`, { headers: { Cookie: `hms_session=${encodeURIComponent(session)}` }, cache: "no-store" });
     if (response.status === 401) redirect("/login");
@@ -74,3 +75,4 @@ export async function getStaff(): Promise<StaffData> {
     };
   } catch { return { status: "unavailable" }; }
 }
+

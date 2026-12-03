@@ -1,23 +1,20 @@
-import { SurfaceCard } from "@/components/ui/surface-card";
 import { PageHeading } from "@/components/ui/page-heading";
 import { getMyStudentProfile } from "@/lib/students";
+import { requireAuthenticatedUser } from "@/lib/authenticated-user";
 import { StudentSelfProfileCard } from "@/components/students/student-self-profile-card";
+import { StudentProfileFallback } from "@/components/students/student-profile-fallback";
 
 export default async function MyProfilePage() {
-  const result = await getMyStudentProfile();
+  const [result, account] = await Promise.all([getMyStudentProfile(), requireAuthenticatedUser()]);
 
   return (
     <main className="page-content student-profile-page">
       <PageHeading eyebrow="STUDENT PORTAL" title="My student profile" />
       {result.status === "no-profile" ? (
-        <SurfaceCard className="dashboard-message" padding="md" role="status">
-          This account is not linked to an active student profile. Contact your organization administrator if this seems incorrect.
-        </SurfaceCard>
+        <StudentProfileFallback account={account} />
       ) : null}
       {result.status === "unavailable" ? (
-        <SurfaceCard className="dashboard-message" padding="md" role="alert">
-          Your profile is temporarily unavailable. Please refresh to try again.
-        </SurfaceCard>
+        <StudentProfileFallback account={account} unavailable />
       ) : null}
       {result.status === "ok" ? (
         <StudentSelfProfileCard profile={result.profile} />
