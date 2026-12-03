@@ -49,6 +49,38 @@ html[data-theme="light"] {
 
 /* Dark palette keeps the same relief geometry and shifts only surface/shadow colors. */
 html[data-theme="dark"] {
+  /* Keep every workspace route on the same charcoal, warm-orange palette as
+     the dark overview. Shared screens consume these semantic tokens. */
+  --bg-base: #26292f;
+  --bg-secondary: #22252b;
+  --surface-card: #30343b;
+  --surface-elevated: #2a2e34;
+  --soft-sand: #2a2e34;
+  --muted-bronze: #a9a69f;
+  --accent-champagne: #f5a94f;
+  --accent-champagne-soft: rgb(245 169 79 / 14%);
+  --accent-sage: #16c0ac;
+  --accent: #f5a94f;
+  --accent-soft: rgb(245 169 79 / 14%);
+  --text-primary: #f4f2ee;
+  --text-secondary: #a9a69f;
+  --text-muted: #7f7d77;
+  --border-subtle: rgb(255 255 255 / 9%);
+  --border-strong: rgb(255 255 255 / 14%);
+  --destructive: #e8446b;
+  --destructive-button: #b3123c;
+  --destructive-soft: rgb(232 68 107 / 16%);
+  --glass-bg: rgb(48 52 59 / 76%);
+  --glass-bg-strong: rgb(42 46 52 / 94%);
+  --glass-bg-soft: rgb(48 52 59 / 54%);
+  --glass-border: 1px solid rgb(255 255 255 / 9%);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 5%);
+  --neu-out: -6px -6px 14px rgb(255 255 255 / 5%), 8px 9px 20px rgb(0 0 0 / 42%);
+  --neu-in: inset 4px 4px 10px rgb(0 0 0 / 42%), inset -4px -4px 10px rgb(255 255 255 / 5%);
+  --neu-hover: -6px -6px 14px rgb(255 255 255 / 6%), 9px 10px 22px rgb(0 0 0 / 48%), 0 0 0 1px rgb(245 169 79 / 18%);
+  --neu-disabled: -3px -3px 6px rgb(255 255 255 / 3%), 3px 3px 7px rgb(0 0 0 / 28%);
+  --neu-focus: 0 0 0 3px rgb(245 169 79 / 28%);
+
   --neo-canvas: #26292f;
   --neo-card-start: #30343b;
   --neo-card-end: #2a2e34;
